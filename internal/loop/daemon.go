@@ -154,9 +154,9 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 	if errors.Is(err, errBusy) {
 		var existing daemonInfo
 		if readJSON(a.daemonPath(), &existing) == nil && existing.PID > 0 {
-			return fmt.Errorf("Loop daemon already running (PID %d)", existing.PID)
+			return fmt.Errorf("the daemon is already running (PID %d)", existing.PID)
 		}
-		return errors.New("Loop daemon already running")
+		return errors.New("the daemon is already running")
 	}
 	if err != nil {
 		return err

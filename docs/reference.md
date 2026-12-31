@@ -1,0 +1,120 @@
+# Loop reference
+
+Everything Loop reads, writes and runs. For a quick start, see the [README](../README.md).
+
+- [Job files](#job-files)
+- [Configuration](#configuration)
+- [Environment](#environment)
+- [Run history](#run-history)
+- [Background service](#background-service)
+- [Commands](#commands)
+
+## Job files
+
+One job per file, `~/.loop/loops/<id>.yaml`. The filename stem is the job `id`, and `id` must match it. Files must be writable only by their owner.
+
+```yaml
+id: backup-notes
+name: Back up notes
+description: Mirror notes to the backup drive.
+run: rsync -a ~/notes/ /Volumes/backup/notes/
+every: "1 hour"            # or cron: "0 9 * * 1-5"
+timezone: America/Vancouver
+workdir: ~/notes
+shell: /bin/bash
+login-shell: false
+env:
+  APP_ENV: production
+timeout: "15 mins"
+retries: 2
+retry-delay: "30 seconds"
+catch-up: true
+on: [login, wake]
+notify: true
+notify-condition: failure
+notify-command: 'printf "%s\n" "$LOOP_RESULT"'
+notify-webhook: https://example.com/hook
+notify-include-output: false
+```
+
+- `id`, `name`, and `run` are required. Unknown keys, invalid IDs, and files whose `id` does not match the filename are rejected. Hidden files are ignored (`loop edit` keeps its copy there).
+- **Schedule.** Use `every`, or `cron`, or `on`, or a schedule plus `on`. A one-off job may omit all of them.
+  - `every` accepts an amount and unit (`30 secs`, `5 mins`, `2 hours`, `3 days`, `2 weeks`, `1 month`, in singular, plural, or short forms), a bare unit (`minute`, `hour`, `day`), a period word (`hourly`, `daily`, `weekly`, `monthly`), or a Go duration (`90s`, `1h30m`). A month is 30 days; use `cron` for calendar months. Intervals measure elapsed time.
+  - `cron` is a five-field expression with the timezone set separately. Preview with `loop next`.
+  - `on` lists `login` and `wake` events. `wake` fires after a detected sleep gap. `login` runs once per login, falling back to once per boot.
+  - `timezone` is an IANA name such as `America/Vancouver`; used for cron. Otherwise `config.yaml`, then the machine timezone.
+- **Execution.** `workdir` (default `$HOME`), `shell` (default `/bin/bash`), `login-shell: true` to run it as a login shell, and `env` for extra variables. `~` and `$HOME` expand in `workdir`, `shell`, and `env` values. `timeout` sends SIGTERM to the process group, waits, then SIGKILL, recording exit status 124. `retries` retries failed or timed attempts (not interrupts) with a delay that doubles each attempt, capped at one hour or `retry-delay`. Each attempt is recorded; notifications fire once on the final result.
+- **Missed runs.** Missed occurrences are recorded as `missed`. `catch-up: true` runs at most once after a gap. An attempt interrupted by a crash is recorded as `unknown` and never replayed.
+- **Notifications.** `notify: true` shows a desktop notification on macOS; Linux ignores it, so use `notify-command` (for example with `notify-send`). `notify-condition` is `failure` (default), `success`, `change`, or `always`. `notify-command` runs your shell command with `LOOP_JOB_ID`, `LOOP_RESULT`, `LOOP_EXIT_STATUS`, `LOOP_RUN_ID`, and `LOOP_DURATION_MS` (10 second limit). `notify-webhook` POSTs JSON metadata; set `notify-include-output: true` to include stdout and stderr. Notification failures go to stderr and the daemon log and never change the run's status.
+
+## Configuration
+
+`~/.loop/config.yaml` sets defaults for every job:
+
+```yaml
+timezone: America/Vancouver
+history-retention: "90 days"   # run summaries
+output-retention: "1 day"      # stdout and stderr
+env:
+  PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+```
+
+`logs-retention` is accepted as an alias for `output-retention`. Pruning keeps the summary and marks the output as expired, then removes the record once history expires.
+
+## Environment
+
+Jobs do not inherit your shell. Scheduled runs and `loop once` share a base environment of `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `LANG`, `PWD`, and a fixed `PATH` (`/opt/homebrew/bin` first on Apple Silicon, then `/usr/local/bin:/usr/bin:/bin`). `LANG` and `TMPDIR` come from Loop's own environment when set, defaulting to `C.UTF-8` and `/tmp`. Global `env` from `config.yaml` applies next and the job's `env` wins last.
+
+A job that relied on `SSH_AUTH_SOCK`, `AWS_PROFILE`, or a custom `PATH` entry from your shell profile needs that variable under `env` or `login-shell: true`. Run `loop env <job>` to see exactly what a job receives; values whose names contain `TOKEN`, `SECRET`, `KEY`, `PASSWORD`, or `CREDENTIAL` are redacted unless you pass `--show-values`.
+
+## Run history
+
+Each attempt appends a record to `~/.loop/logs/<job>.jsonl` with run ID, job ID, trigger, UTC times, duration, attempt, exit status, and up to 64 KiB each of stdout and stderr. Results:
+
+| Result | Meaning |
+| --- | --- |
+| `ok` / `failed` | Finished with exit 0 or non-zero |
+| `timeout` | Hit `timeout`, exit status 124 |
+| `interrupted` | Received a signal |
+| `skipped` | Previous attempt was still active |
+| `missed` | The machine was asleep or no runner was active |
+| `unknown` | The runner stopped mid-run |
+
+`loop logs <job>` shows the last 20 runs, `--failed` filters failures, `--last` or `--run <id>` prints output, `-f` follows new runs, and `loop logs daemon` reads the supervisor log. The supervisor writes `~/.loop/logs/daemon.log` (1 MiB, one rotation).
+
+## Background service
+
+`loop service enable` installs the user service and starts it at login: a `LaunchAgent` (`~/Library/LaunchAgents/loop.daemon.plist`) on macOS or a user systemd unit (`~/.config/systemd/user/loop.service`) on Linux. The unit runs `loop daemon`, which supervises every enabled job, reloads changed definitions every 5 seconds, keeps the last valid version of a job with a bad edit, and shares per-job locks with `loop run` and `loop once`.
+
+```sh
+loop service status          # installed, enabled at login, running
+loop service disable         # stop and keep it from starting at login
+loop service restart         # start|stop|restart|install|uninstall also exist
+```
+
+`loop daemon` runs the same supervisor in the foreground without installing anything. `loop service` prompts before changing anything. On Linux without a user systemd instance, install fails with a message suggesting `loop daemon` under your own supervisor.
+
+## Commands
+
+| Command | Behavior |
+| --- | --- |
+| `loop once <job>` / `loop run -once <job>` | Run now, write a result, return the child's exit status |
+| `loop run <job>` | Run one job's schedule in the foreground |
+| `loop schedule list` | List enabled schedules |
+| `loop schedule enable <job>` / `disable <job>` | Persist schedule enablement |
+| `loop daemon` | Supervise all enabled jobs in the foreground |
+| `loop service <action>` | `enable`/`install`, `disable`, `uninstall`, `status`, `start`, `stop`, `restart` |
+| `loop status [<job>] [--json]` | Validate every job file, show ownership, enablement, next due time, latest results; exit 1 on problems |
+| `loop ls` | List job definitions |
+| `loop next <job-or-schedule> [-n N] [--tz <timezone>]` | Preview upcoming fire times; marks UTC offset changes |
+| `loop logs <job> [-n N] [--failed] [--last] [--run <id>] [-f]` | Inspect history or output, or `loop logs daemon` |
+| `loop env <job> [--show-values]` | Show shell, working directory, and effective environment |
+| `loop add <id> [--every|--cron|--name|--notify] -- <command...>` | Create a job |
+| `loop edit <job>` | Edit a validated private copy in `$VISUAL`/`$EDITOR` |
+| `loop rm <job> [--purge]` | Remove a job; `--purge` also deletes history |
+| `loop import crontab` / `loop import cron.d` | Preview and stage cron migrations |
+| `loop skill install [--dir <dir>] [--force]` / `print` | Install the agent skill into `~/.claude/skills` and `~/.agents/skills` |
+| `loop completion <bash|zsh|fish>` | Print shell completion |
+| `loop version` | Print version and commit |
+
+A target is a job ID (`list-home`), a YAML filename (`list-home.yaml`), or an absolute path to a YAML file in `~/.loop/loops/`. `loop help <command>` shows details. Two files may not declare the same ID.

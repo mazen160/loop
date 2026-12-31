@@ -34,7 +34,7 @@ func (a application) ensureSetup() error {
 	if err := os.Mkdir(a.root, 0o700); errors.Is(err, os.ErrExist) {
 		return nil
 	} else if err != nil {
-		return fmt.Errorf("create %s: %w", a.root, err)
+		return fmt.Errorf("cannot create Loop's folder: %w", err)
 	}
 	for _, dir := range []string{"loops", "logs", "state"} {
 		if err := os.Mkdir(filepath.Join(a.root, dir), 0o700); err != nil {

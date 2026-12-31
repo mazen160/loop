@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
 )
 
@@ -113,52 +112,58 @@ func (a application) status(target string, jsonOutput bool) (int, error) {
 		}{daemon, running, serviceWarning, len(rows), invalid, rows})
 	}
 
+	label := a.out.dim("daemon   ")
 	if running && !daemon.Heartbeat.IsZero() {
-		fmt.Fprintf(a.stdout, "daemon   running  pid %d  up %s  heartbeat %s ago\n", daemon.PID, time.Since(daemon.Started).Round(time.Second), time.Since(daemon.Heartbeat).Round(time.Second))
+		fmt.Fprintf(a.stdout, "%s%s  pid %d  up %s  heartbeat %s ago\n", label, a.out.result("running"), daemon.PID, time.Since(daemon.Started).Round(time.Second), time.Since(daemon.Heartbeat).Round(time.Second))
 	} else if running {
-		fmt.Fprintln(a.stdout, "daemon   starting")
+		fmt.Fprintln(a.stdout, label+a.out.result("starting"))
 	} else {
-		fmt.Fprintln(a.stdout, "daemon   stopped")
+		fmt.Fprintln(a.stdout, label+a.out.result("stopped"))
 	}
 	if serviceWarning != "" {
-		fmt.Fprintln(a.stdout, serviceWarning)
+		fmt.Fprintln(a.stdout, a.out.yellow(serviceWarning))
 	}
 	if len(rows) == 0 {
 		fmt.Fprintln(a.stdout, "No jobs.")
 		return code, nil
 	}
 	fmt.Fprintln(a.stdout)
-	table := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(table, "JOB\tSCHEDULE\tSTATE\tLAST RUN\tRESULT\tNEXT")
+	t := table{style: a.out}
+	t.header("JOB", "SCHEDULE", "STATE", "LAST RUN", "RESULT", "NEXT")
+	now := time.Now()
 	for _, row := range rows {
 		last, result, next := "-", "-", "-"
 		if len(row.Last) > 0 {
 			r := row.Last[0]
-			last = r.StartedAt.Local().Format("Jan 02 15:04")
+			last = r.StartedAt.Local().Format("Jan 02 15:04") + " (" + ago(r.StartedAt, now) + ")"
 			result = r.result()
 			if r.ExitStatus != 0 {
 				result += fmt.Sprintf(" %d", r.ExitStatus)
 			}
 		}
 		if row.Enabled && row.Runner != nil && !row.Runner.Next.IsZero() {
-			next = row.Runner.Next.Local().Format("Jan 02 15:04 MST")
+			next = row.Runner.Next.Local().Format("Jan 02 15:04 MST") + " (" + in(row.Runner.Next, now) + ")"
 		}
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n", row.ID, row.Schedule, row.State, last, result, next)
+		t.row(t.paint(row.ID, a.out.bold), row.Schedule, t.paint(row.State, a.out.result), t.paint(last, dash(a.out)), t.paint(result, a.out.result), t.paint(next, dash(a.out)))
 	}
-	if err := table.Flush(); err != nil {
+	if err := t.write(a.stdout); err != nil {
 		return 1, err
 	}
 	for _, row := range rows {
 		if row.Error != "" { // name the file, since two files can share an ID
-			fmt.Fprintf(a.stdout, "%s: %s\n", filepath.Base(row.Definition), row.Error)
+			fmt.Fprintf(a.stdout, "%s %s\n", a.out.red(filepath.Base(row.Definition)+":"), row.Error)
 		}
 	}
 	if target == "" {
 		dir := filepath.Join(a.root, "loops")
+		noun := "job files"
+		if len(rows) == 1 {
+			noun = "job file"
+		}
 		if invalid == 0 {
-			fmt.Fprintf(a.stdout, "\nChecked %d job files in %s: all valid.\n", len(rows), dir)
+			fmt.Fprintf(a.stdout, "\nChecked %d %s in %s: %s\n", len(rows), noun, dir, a.out.green("all valid."))
 		} else {
-			fmt.Fprintf(a.stdout, "\nChecked %d job files in %s: %d with problems.\n", len(rows), dir, invalid)
+			fmt.Fprintf(a.stdout, "\nChecked %d %s in %s: %s\n", len(rows), noun, dir, a.out.red(fmt.Sprintf("%d with problems.", invalid)))
 		}
 	}
 	if target != "" {

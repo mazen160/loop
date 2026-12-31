@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 const logo = `   .-.         .--->---.    .--->---.    .------.
@@ -29,50 +30,10 @@ func colorEnabled(w io.Writer) bool {
 func writeHelp(w io.Writer, topic string) bool {
 	switch topic {
 	case "":
-		if colorEnabled(w) {
-			fmt.Fprintf(w, "\x1b[1;36m%s\x1b[0m", logo)
-		} else {
-			fmt.Fprint(w, logo)
-		}
-		fmt.Fprint(w, `
-  Local jobs, on demand or on a schedule.
-
-  Run
-    loop run <target>               Run a schedule in the foreground
-    loop once <target>              Run once and return the command's exit status
-
-  Schedules
-    loop schedule list              List enabled schedules
-    loop schedule enable <target>   Resume scheduled runs
-    loop schedule disable <target>  Pause scheduled runs
-
-  Inspect
-    loop ls                         List saved jobs
-    loop next <target>              Preview scheduled times
-    loop status [<target>]          Check runner health and recent results
-    loop logs <target>              Read run history
-    loop env <target>               Inspect the execution environment
-
-  Manage
-    loop add <id> -- <command>      Create a YAML job
-    loop edit <id>                  Edit and validate a job
-    loop rm <id>                    Remove a job
-    loop daemon                     Run the supervisor in the foreground
-    loop service enable|disable     Run enabled jobs in the background at login
-    loop import crontab             Preview migration from crontab
-    loop import cron.d              Preview migration from /etc/cron.d and friends
-    loop skill install              Teach Claude Code, Codex, and other agents Loop
-    loop completion <shell>         Generate shell completion
-    loop version                    Show version and commit
-
-  Targets
-    list-home                       Job ID: runs ~/.loop/loops/list-home.yaml
-    list-home.yaml                  Any YAML file name in ~/.loop/loops/
-
-  Settings ~/.loop/config.yaml    Logs ~/.loop/logs/
-
-  Use loop help <command> for details.
-`)
+		st := styleFor(w)
+		fmt.Fprint(w, st.paint("1;36", logo))
+		fmt.Fprintf(w, "\n  %s  %s\n", st.bold("Local jobs, on demand or on a schedule."), st.dim(version))
+		fmt.Fprint(w, paintOverview(st, overview))
 	case "run":
 		fmt.Fprint(w, `loop run [-once] <target>
 
@@ -129,4 +90,62 @@ var commandUsage = map[string]string{
 	"skill":      "loop skill install [--dir <skills-dir>] [--force]\nloop skill print\n\nInstall the loop-skill agent skill into ~/.claude/skills (Claude Code) and\n~/.agents/skills (Codex and other agents). Use --dir for one folder, such as a\nproject's .claude/skills. An identical copy is left alone; --force replaces a\nmodified one. Print writes the embedded SKILL.md to stdout unchanged.",
 	"completion": "loop completion <bash|zsh|fish>",
 	"version":    "loop version",
+}
+
+const overview = `
+  Run
+    loop run <target>               Run a schedule in the foreground
+    loop once <target>              Run once and return the command's exit status
+
+  Schedules
+    loop schedule list              List enabled schedules
+    loop schedule enable <target>   Resume scheduled runs
+    loop schedule disable <target>  Pause scheduled runs
+
+  Inspect
+    loop ls                         List saved jobs
+    loop next <target>              Preview scheduled times
+    loop status [<target>]          Check runner health and recent results
+    loop logs <target>              Read run history
+    loop env <target>               Inspect the execution environment
+
+  Manage
+    loop add <id> -- <command>      Create a YAML job
+    loop edit <id>                  Edit and validate a job
+    loop rm <id>                    Remove a job
+    loop daemon                     Run the supervisor in the foreground
+    loop service enable|disable     Run enabled jobs in the background at login
+    loop import crontab             Preview migration from crontab
+    loop import cron.d              Preview migration from /etc/cron.d and friends
+    loop skill install              Teach Claude Code, Codex, and other agents Loop
+    loop completion <shell>         Generate shell completion
+    loop version                    Show version and commit
+
+  Targets
+    list-home                       Job ID: runs ~/.loop/loops/list-home.yaml
+    list-home.yaml                  Any YAML file name in ~/.loop/loops/
+
+  Settings ~/.loop/config.yaml    Logs ~/.loop/logs/
+
+  Use loop help <command> for details.
+`
+
+// paintOverview bolds section headings, colors command names, and dims their
+// descriptions. Plain output is the text unchanged.
+func paintOverview(st style, text string) string {
+	if !st.on {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		switch {
+		case strings.HasPrefix(line, "    ") && len(line) > 36:
+			lines[i] = "    " + st.cyan(strings.TrimRight(line[4:36], " ")) + strings.Repeat(" ", 36-len(strings.TrimRight(line[:36], " "))) + st.dim(line[36:])
+		case strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   ") && !strings.Contains(line, " ~/") && !strings.HasPrefix(line, "  Use "):
+			lines[i] = "  " + st.bold(line[2:])
+		case strings.HasPrefix(line, "  "):
+			lines[i] = st.dim(line)
+		}
+	}
+	return strings.Join(lines, "\n")
 }

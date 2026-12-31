@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"text/tabwriter"
 )
 
 func (a application) listSchedules() error {
@@ -21,7 +20,7 @@ func (a application) listSchedules() error {
 		return err
 	}
 
-	table := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
+	t := table{style: a.out}
 	listed := false
 	var problems []error
 	for _, entry := range entries {
@@ -48,18 +47,18 @@ func (a application) listSchedules() error {
 		}
 
 		if !listed {
-			fmt.Fprintln(table, "JOB\tSCHEDULE")
+			t.header("JOB", "SCHEDULE")
 			listed = true
 		}
 		label := j.ID
 		if name != j.ID+".yaml" {
 			label += " (" + strconv.Quote(name) + ")"
 		}
-		fmt.Fprintf(table, "%s\t%s\n", label, timing.describe(j))
+		t.row(t.paint(label, a.out.bold), timing.describe(j))
 	}
 	if !listed && len(problems) == 0 {
 		_, err := fmt.Fprintln(a.stdout, "No enabled schedules.")
 		return err
 	}
-	return errors.Join(table.Flush(), errors.Join(problems...))
+	return errors.Join(t.write(a.stdout), errors.Join(problems...))
 }

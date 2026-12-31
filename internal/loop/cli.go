@@ -22,6 +22,8 @@ type application struct {
 	files       files
 	stdout      io.Writer
 	stderr      io.Writer
+	out         style // paints stdout when it is a color terminal
+	errOut      style // paints stderr when it is a color terminal
 	interactive bool
 	supervising bool
 	daemonLog   *daemonLog
@@ -166,7 +168,7 @@ func parseCommand(args []string) (command, error) {
 }
 
 func usageError(w io.Writer, topic string, err error) int {
-	fmt.Fprintln(w, "loop:", err)
+	fmt.Fprintln(w, styleFor(w).red("loop:"), err)
 	if roadmapCommand(topic) {
 		fmt.Fprintf(w, "Try 'loop %s --help'.\n", topic)
 		return 2
@@ -192,6 +194,8 @@ func newApplication(home string, stdout, stderr io.Writer) application {
 		},
 		stdout:      lockedWriter{mu: &mu, w: stdout},
 		stderr:      lockedWriter{mu: &mu, w: stderr},
+		out:         styleFor(stdout),
+		errOut:      styleFor(stderr),
 		interactive: isTerminal(stderr),
 		notify:      desktopNotify,
 		stdin:       os.Stdin,
@@ -246,5 +250,5 @@ func (a application) report(err error) {
 	if a.daemonLog != nil {
 		a.daemonLog.print(err.Error())
 	}
-	fmt.Fprintln(a.stderr, "loop:", err)
+	fmt.Fprintln(a.stderr, a.errOut.red("loop:"), err)
 }

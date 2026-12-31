@@ -1,0 +1,43 @@
+   .-.         .--->---.    .--->---.    .------.
+   | |        /         \  /         \   | .---. \
+   | |        ^         v  ^         v   | '---' /
+   | '----.   \         /  \         /   | .----'
+   '------'    '---<---'    '---<---'    |_|
+
+  Local jobs, on demand or on a schedule.  dev
+
+  Run
+    loop run <target>               Run a schedule in the foreground
+    loop once <target>              Run once and return the command's exit status
+
+  Schedules
+    loop schedule list              List enabled schedules
+    loop schedule enable <target>   Resume scheduled runs
+    loop schedule disable <target>  Pause scheduled runs
+
+  Inspect
+    loop ls                         List saved jobs
+    loop next <target>              Preview scheduled times
+    loop status [<target>]          Check runner health and recent results
+    loop logs <target>              Read run history
+    loop env <target>               Inspect the execution environment
+
+  Manage
+    loop add <id> -- <command>      Create a YAML job
+    loop edit <id>                  Edit and validate a job
+    loop rm <id>                    Remove a job
+    loop daemon                     Run the supervisor in the foreground
+    loop service enable|disable     Run enabled jobs in the background at login
+    loop import crontab             Preview migration from crontab
+    loop import cron.d              Preview migration from /etc/cron.d and friends
+    loop skill install              Teach Claude Code, Codex, and other agents Loop
+    loop completion <shell>         Generate shell completion
+    loop version                    Show version and commit
+
+  Targets
+    list-home                       Job ID: runs ~/.loop/loops/list-home.yaml
+    list-home.yaml                  Any YAML file name in ~/.loop/loops/
+
+  Settings ~/.loop/config.yaml    Logs ~/.loop/logs/
+
+  Use loop help <command> for details.

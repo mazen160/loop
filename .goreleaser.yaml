@@ -12,8 +12,8 @@ builds:
     goarch: [amd64, arm64]
     ldflags:
       - -s -w
-      - -X loop/internal/loop.version={{ .Version }}
-      - -X loop/internal/loop.commit={{ .ShortCommit }}
+      - -X github.com/mazen160/loop/internal/loop.version={{ .Version }}
+      - -X github.com/mazen160/loop/internal/loop.commit={{ .ShortCommit }}
 
 archives:
   - id: loop
@@ -23,6 +23,7 @@ archives:
       - README.md
       - LICENSE
       - examples/*
+      - docs/*.md
 
 checksum:
   name_template: SHA256SUMS

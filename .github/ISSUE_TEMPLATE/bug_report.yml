@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in Loop doesn't work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: Job file
+      description: The job's YAML, with secrets removed.
+      render: yaml
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Output of `loop status <job>` and `loop logs <job> --last`.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Loop version
+      description: Output of `loop version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [macOS, Linux]
+    validations:
+      required: true

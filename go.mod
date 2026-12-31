@@ -1,4 +1,4 @@
-module loop
+module github.com/mazen160/loop
 
 go 1.26.5
 

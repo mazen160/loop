@@ -6,7 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"loop/internal/loop"
+	"github.com/mazen160/loop/internal/loop"
 )
 
 func main() {

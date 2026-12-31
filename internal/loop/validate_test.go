@@ -111,7 +111,7 @@ func TestStatusValidatesEveryJobFile(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code, err := a.status("", false); code != 0 || err != nil || !strings.Contains(out.String(), "Checked 1 job files in "+dir+": all valid.") {
+	if code, err := a.status("", false); code != 0 || err != nil || !strings.Contains(out.String(), "Checked 1 job file in "+dir+": all valid.") {
 		t.Fatalf("clean status: %d %v\n%s", code, err, out.String())
 	}
 }

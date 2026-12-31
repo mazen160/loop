@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -273,9 +272,9 @@ func (a application) listJobs(idsOnly bool) error {
 	if err != nil {
 		return err
 	}
-	table := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
+	t := table{style: a.out}
 	if !idsOnly {
-		fmt.Fprintln(table, "JOB\tSCHEDULE\tDESCRIPTION")
+		t.header("JOB", "SCHEDULE", "DESCRIPTION")
 	}
 	seen := map[string]bool{}
 	var issues []error
@@ -307,7 +306,10 @@ func (a application) listJobs(idsOnly bool) error {
 		if j.Cron != "" || j.Every != "" || len(j.On) != 0 {
 			desc = s.describe(j)
 		}
-		fmt.Fprintf(table, "%s\t%s\t%s\n", j.ID, desc, strings.Join(strings.Fields(j.Description), " "))
+		t.row(t.paint(j.ID, a.out.bold), t.paint(desc, dash(a.out)), t.paint(strings.Join(strings.Fields(j.Description), " "), a.out.dim))
 	}
-	return errors.Join(table.Flush(), errors.Join(issues...))
+	if !idsOnly {
+		err = t.write(a.stdout)
+	}
+	return errors.Join(err, errors.Join(issues...))
 }

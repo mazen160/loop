@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"syscall"
-	"text/tabwriter"
 	"time"
 )
 
@@ -205,8 +204,8 @@ func (a application) printHistory(records []runRecord) {
 	if len(records) == 0 {
 		return
 	}
-	table := tabwriter.NewWriter(a.stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(table, "RUN\tSTART\tTRIGGER\tDURATION\tRESULT\tEXIT")
+	t := table{style: a.out}
+	t.header("RUN", "START", "TRIGGER", "DURATION", "RESULT", "EXIT")
 	reversed := slices.Clone(records)
 	slices.Reverse(reversed)
 	for _, r := range reversed {
@@ -214,13 +213,13 @@ func (a application) printHistory(records []runRecord) {
 		if r.Missed > 0 {
 			result = fmt.Sprintf("%s (%d)", result, r.Missed)
 		}
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%d\n", r.id(), r.StartedAt.Local().Format(time.RFC3339), r.Trigger, r.duration().Round(time.Millisecond), result, r.ExitStatus)
+		t.row(t.paint(r.id(), a.out.dim), r.StartedAt.Local().Format(time.RFC3339), r.Trigger, r.duration().Round(time.Millisecond), t.paint(result, a.out.result), r.ExitStatus)
 	}
-	table.Flush()
+	t.write(a.stdout)
 }
 
 func (a application) printOutput(r runRecord) error {
-	fmt.Fprintf(a.stdout, "%s  %s  exit %d\n", r.id(), r.result(), r.ExitStatus)
+	fmt.Fprintf(a.stdout, "%s  %s  exit %d\n", a.out.dim(r.id()), a.out.result(r.result()), r.ExitStatus)
 	if r.Error != "" {
 		fmt.Fprintln(a.stdout, r.Error)
 	}
@@ -234,9 +233,9 @@ func (a application) printOutput(r runRecord) error {
 	}{
 		{"stdout", r.Stdout, r.StdoutTruncated}, {"stderr", r.Stderr, r.StderrTruncated},
 	} {
-		header := stream.name
+		header := a.out.bold(stream.name)
 		if stream.truncated {
-			header += " (truncated at 64 KiB)"
+			header += a.out.dim(" (truncated at 64 KiB)")
 		}
 		if _, err := fmt.Fprintf(a.stdout, "\n%s\n%s\n", header, stream.body); err != nil {
 			return err

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="433" viewBox="0 0 1010 433" role="img" aria-label="loop status and loop logs output in a terminal">
+<rect width="100%" height="100%" rx="10" fill="#0d1117"/>
+<rect width="100%" height="34" rx="10" fill="#161b22"/><rect y="24" width="100%" height="10" fill="#161b22"/>
+<circle cx="22" cy="17" r="6" fill="#ff5f57"/><circle cx="42" cy="17" r="6" fill="#febc2e"/><circle cx="62" cy="17" r="6" fill="#28c840"/>
+<text x="505" y="21" fill="#8b949e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" text-anchor="middle">~ — loop</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" xml:space="preserve" style="white-space:pre">
+<text x="24" y="56"><tspan fill="#8b949e">$&#160;</tspan><tspan fill="#e6edf3">loop&#160;status</tspan></text>
+<text x="24" y="77"><tspan fill="#7d8590">daemon&#160;&#160;&#160;</tspan><tspan fill="#3fb950">running</tspan><tspan fill="#e6edf3">&#160;&#160;pid&#160;4127&#160;&#160;up&#160;3h12m&#160;&#160;heartbeat&#160;2s&#160;ago</tspan></text>
+<text x="24" y="119"><tspan fill="#7d8590">JOB&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;SCHEDULE&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;STATE&#160;&#160;&#160;&#160;&#160;LAST&#160;RUN&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;RESULT&#160;&#160;&#160;&#160;NEXT</tspan></text>
+<text x="24" y="140"><tspan fill="#e6edf3" font-weight="700">backup-notes</tspan><tspan fill="#e6edf3">&#160;&#160;Every&#160;1&#160;hour&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#3fb950">enabled</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;Dec&#160;31&#160;12:30&#160;(14m&#160;ago)&#160;&#160;&#160;</tspan><tspan fill="#3fb950">ok</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Dec&#160;31&#160;13:30&#160;PST&#160;(in&#160;45m)</tspan></text>
+<text x="24" y="161"><tspan fill="#e6edf3" font-weight="700">disk-check</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;Cron&#160;0&#160;9&#160;*&#160;*&#160;1-5&#160;(Local)&#160;&#160;</tspan><tspan fill="#3fb950">enabled</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;Dec&#160;31&#160;09:00&#160;(3h&#160;ago)&#160;&#160;&#160;&#160;</tspan><tspan fill="#f85149">failed&#160;1</tspan><tspan fill="#e6edf3">&#160;&#160;Jan&#160;01&#160;09:00&#160;PST&#160;(in&#160;20h)</tspan></text>
+<text x="24" y="182"><tspan fill="#e6edf3" font-weight="700">list-home</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;Every&#160;30&#160;mins&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#d29922">disabled</tspan><tspan fill="#e6edf3">&#160;&#160;Dec&#160;31&#160;11:58&#160;(46m&#160;ago)&#160;&#160;&#160;</tspan><tspan fill="#3fb950">ok</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#7d8590">-</tspan></text>
+<text x="24" y="224"><tspan fill="#e6edf3">Checked&#160;3&#160;job&#160;files&#160;in&#160;~/.loop/loops:&#160;</tspan><tspan fill="#3fb950">all&#160;valid.</tspan></text>
+<text x="24" y="266"><tspan fill="#8b949e">$&#160;</tspan><tspan fill="#e6edf3">loop&#160;logs&#160;disk-check&#160;--last</tspan></text>
+<text x="24" y="287"><tspan fill="#7d8590">20261231T170000.004211Z-k3m9qa</tspan><tspan fill="#e6edf3">&#160;&#160;</tspan><tspan fill="#f85149">failed</tspan><tspan fill="#e6edf3">&#160;&#160;exit&#160;1</tspan></text>
+<text x="24" y="329"><tspan fill="#e6edf3" font-weight="700">stdout</tspan></text>
+<text x="24" y="371"><tspan fill="#e6edf3" font-weight="700">stderr</tspan></text>
+<text x="24" y="392"><tspan fill="#e6edf3">disk&#160;91%&#160;full&#160;on&#160;/</tspan></text>
+</g></svg>
