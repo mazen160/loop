@@ -113,4 +113,14 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## License
 
-[MIT](LICENSE)
+The project is licensed under the [MIT License](LICENSE).
+
+## Author
+
+**Mazin Ahmed**
+
+- Website: [https://mazinahmed.net](https://mazinahmed.net)
+- Email: mazin [at] mazinahmed [dot] net
+- Twitter: [https://twitter.com/mazen160](https://twitter.com/mazen160)
+- LinkedIn: [http://linkedin.com/in/infosecmazinahmed](http://linkedin.com/in/infosecmazinahmed)
+- GitHub: [https://github.com/mazen160](https://github.com/mazen160)
