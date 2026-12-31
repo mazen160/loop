@@ -2,6 +2,8 @@
 
 Loop imports your crontab and system cron files one job at a time. You can test each job before it takes over and undo the cutover later. For everything else, see the [reference](reference.md).
 
+<img src="images/migrate-from-crontab.svg" alt="loop import crontab previews three entries as Loop jobs, then one is staged, tested, switched over and enabled" width="860">
+
 ## Your crontab
 
 Preview is read-only and shows each source line, the proposed job ID and timing, and why anything is blocked or kept in cron.

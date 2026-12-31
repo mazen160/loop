@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="826" height="392" viewBox="0 0 826 392" role="img" aria-label="Two runs missed during sleep, then one catch-up and one retry.">
+<title>Two runs missed during sleep, then one catch-up and one retry.</title>
+<rect x=".5" y=".5" width="825" height="391" rx="8" fill="#0a0a0a" stroke="#262626"/>
+<line x1="1" y1="40" x2="825" y2="40" stroke="#262626"/>
+<text x="24" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#8f8f8f">~</text>
+<text x="802" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">zsh</text>
+<g font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="13.5">
+<text x="24" y="70"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;logs&#160;backup</tspan></text>
+<text x="24" y="91"><tspan fill="#5c5c5c">RUN&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">START&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">TRIGGER&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">DURATION&#160;&#160;</tspan><tspan fill="#5c5c5c">RESULT&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">EXIT</tspan></text>
+<text x="24" y="112"><tspan fill="#5c5c5c">p2x8dk&#160;&#160;</tspan><tspan fill="#ededed">2026-12-28T09:00:00-08:00&#160;&#160;</tspan><tspan fill="#ededed">schedule&#160;&#160;</tspan><tspan fill="#ededed">4.7s&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#46a758">ok&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">0</tspan></text>
+<text x="24" y="133"><tspan fill="#5c5c5c">h7c3vn&#160;&#160;</tspan><tspan fill="#ededed">2026-12-31T08:12:44-08:00&#160;&#160;</tspan><tspan fill="#ededed">schedule&#160;&#160;</tspan><tspan fill="#ededed">0s&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#e2a336">missed&#160;(2)&#160;&#160;</tspan><tspan fill="#ededed">0</tspan></text>
+<text x="24" y="154"><tspan fill="#5c5c5c">t4m1qa&#160;&#160;</tspan><tspan fill="#ededed">2026-12-31T08:12:45-08:00&#160;&#160;</tspan><tspan fill="#ededed">catch-up&#160;&#160;</tspan><tspan fill="#ededed">1.2s&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#e5484d">failed&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">1</tspan></text>
+<text x="24" y="175"><tspan fill="#5c5c5c">w9e6zr&#160;&#160;</tspan><tspan fill="#ededed">2026-12-31T08:13:15-08:00&#160;&#160;</tspan><tspan fill="#ededed">retry&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">4.9s&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#46a758">ok&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">0</tspan></text>
+<text x="24" y="217"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">cat&#160;~/.loop/loops/backup.yaml</tspan></text>
+<text x="24" y="238"><tspan fill="#a1a1a1">id:&#160;</tspan><tspan fill="#ededed">backup</tspan></text>
+<text x="24" y="259"><tspan fill="#a1a1a1">run:&#160;</tspan><tspan fill="#ededed">restic&#160;backup&#160;~/Documents</tspan></text>
+<text x="24" y="280"><tspan fill="#a1a1a1">every:&#160;</tspan><tspan fill="#ededed">daily</tspan></text>
+<text x="24" y="301"><tspan fill="#a1a1a1">catch-up:&#160;</tspan><tspan fill="#ededed">true</tspan></text>
+<text x="24" y="322"><tspan fill="#a1a1a1">retries:&#160;</tspan><tspan fill="#ededed">2</tspan></text>
+</g>
+<line x1="1" y1="348" x2="825" y2="348" stroke="#262626"/>
+<text x="24" y="374.5" font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#8f8f8f">Two runs missed during sleep, then one catch-up and one retry.</text>
+<text x="802" y="374.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">loop logs backup</text>
+</svg>

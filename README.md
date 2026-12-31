@@ -15,7 +15,7 @@ Every job is a readable YAML file, every run is recorded, and nothing runs until
 
 [Install](#install) · [Quickstart](#quickstart) · [Job files](#job-files) · [Move off cron](docs/migrate-from-cron.md) · [Reference](docs/reference.md) · [Examples](examples/README.md)
 
-<img src="docs/demo.svg" alt="loop status shows each job's schedule, state, last result and next run; loop logs shows a failed run's stderr" width="860">
+<img src="docs/images/overview.svg" alt="loop status shows each job's schedule, state, last result and next run; loop logs shows a failed run's stderr" width="860">
 
 </div>
 
@@ -28,6 +28,8 @@ Loop is the same idea with the blind spots removed:
 - **See it.** `loop status` shows every job, whether it's running, how its last run went, and when it runs next.
 - **Test it.** `loop once <job>` runs a job in exactly the environment the scheduler uses, so a job that passes by hand passes on schedule.
 - **Trust it.** Every run's exit status, duration, stdout and stderr is kept. Timeouts, retries, catch-up after sleep and failure notifications are built in.
+
+<img src="docs/images/silent-failure.svg" alt="loop status shows a failed nightly backup; loop logs --last shows its exit code and stderr" width="860">
 
 ## Install
 
@@ -53,6 +55,8 @@ The first run creates `~/.loop/` with a commented `config.yaml` and a starter jo
 > [!TIP]
 > Want to see it without touching your setup? `bash scripts/demo.sh` runs the quickstart in a throwaway home directory.
 
+<img src="docs/images/test-then-schedule.svg" alt="loop add creates a job, loop once runs it and reports ok, loop enable turns on its schedule, loop next lists the next three runs" width="860">
+
 ## Job files
 
 Each job is one file, `~/.loop/loops/<id>.yaml`:
@@ -70,6 +74,8 @@ notify-condition: failure
 
 Only `id`, `name` and `run` are required. Edit files directly or with `loop edit <job>`, which validates before saving. `loop status` checks every file and points at the problem. The [reference](docs/reference.md#job-files) lists every field.
 
+<img src="docs/images/laptop-slept.svg" alt="loop logs shows two runs missed during sleep, a catch-up run that failed, and a retry that succeeded" width="860">
+
 ## Features
 
 | | |
@@ -82,6 +88,12 @@ Only `id`, `name` and `run` are required. Edit files directly or with `loop edit
 | **Background service** | A per-user launchd agent or systemd user unit. No root needed and no system files changed. |
 | **Cron migration** | Preview your crontab or `/etc/cron.d`, import one job at a time, and undo the cutover. [Guide](docs/migrate-from-cron.md). |
 | **Agent-friendly** | `loop skill install` teaches Claude Code, Codex and other coding agents to manage jobs for you. |
+
+## Move off cron
+
+`loop import crontab` previews how each crontab entry would become a Loop job. Stage one, test it, switch it over, and undo with `--restore` if you need to. See the [migration guide](docs/migrate-from-cron.md).
+
+<img src="docs/images/migrate-from-crontab.svg" alt="loop import crontab previews three entries as Loop jobs, then one is staged, tested, switched over and enabled" width="860">
 
 ## How it compares
 

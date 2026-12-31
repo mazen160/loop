@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="907" height="392" viewBox="0 0 907 392" role="img" aria-label="Each job, its last result, and its next run.">
+<title>Each job, its last result, and its next run.</title>
+<rect x=".5" y=".5" width="906" height="391" rx="8" fill="#0a0a0a" stroke="#262626"/>
+<line x1="1" y1="40" x2="906" y2="40" stroke="#262626"/>
+<text x="24" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#8f8f8f">~</text>
+<text x="883" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">zsh</text>
+<g font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="13.5">
+<text x="24" y="70"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;status</tspan></text>
+<text x="24" y="91"><tspan fill="#5c5c5c">daemon&#160;&#160;&#160;</tspan><tspan fill="#46a758">running</tspan><tspan fill="#8f8f8f">&#160;&#160;pid&#160;4127&#160;&#160;up&#160;3h12m0s&#160;&#160;heartbeat&#160;2s&#160;ago</tspan></text>
+<text x="24" y="133"><tspan fill="#5c5c5c">JOB&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">SCHEDULE&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">STATE&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">LAST&#160;RUN&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">RESULT&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">NEXT</tspan></text>
+<text x="24" y="154"><tspan fill="#ededed">backup-notes&#160;&#160;</tspan><tspan fill="#ededed">Every&#160;1&#160;hour&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#46a758">enabled&#160;&#160;&#160;</tspan><tspan fill="#ededed">Dec&#160;31&#160;12:30&#160;(14m&#160;ago)&#160;&#160;</tspan><tspan fill="#46a758">ok&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">Dec&#160;31&#160;13:30&#160;PST&#160;(in&#160;45m)</tspan></text>
+<text x="24" y="175"><tspan fill="#ededed">disk-check&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">Cron&#160;0&#160;9&#160;*&#160;*&#160;1-5&#160;&#160;</tspan><tspan fill="#46a758">enabled&#160;&#160;&#160;</tspan><tspan fill="#ededed">Dec&#160;31&#160;09:00&#160;(3h&#160;ago)&#160;&#160;&#160;</tspan><tspan fill="#e5484d">failed&#160;1&#160;&#160;</tspan><tspan fill="#ededed">Jan&#160;01&#160;09:00&#160;PST&#160;(in&#160;20h)</tspan></text>
+<text x="24" y="196"><tspan fill="#ededed">list-home&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">Every&#160;30&#160;mins&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#e2a336">disabled&#160;&#160;</tspan><tspan fill="#ededed">Dec&#160;31&#160;11:58&#160;(46m&#160;ago)&#160;&#160;</tspan><tspan fill="#46a758">ok&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">-</tspan></text>
+<text x="24" y="238"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;logs&#160;disk-check&#160;--last</tspan></text>
+<text x="24" y="259"><tspan fill="#5c5c5c">k3m9qa&#160;&#160;</tspan><tspan fill="#e5484d">failed</tspan><tspan fill="#ededed">&#160;&#160;exit&#160;1&#160;&#160;</tspan><tspan fill="#5c5c5c">Dec&#160;31&#160;09:00:00&#160;·&#160;1.204s</tspan></text>
+<text x="24" y="301"><tspan fill="#a1a1a1">stderr</tspan></text>
+<text x="24" y="322"><tspan fill="#ededed">disk&#160;91%&#160;full&#160;on&#160;/</tspan></text>
+</g>
+<line x1="1" y1="348" x2="906" y2="348" stroke="#262626"/>
+<text x="24" y="374.5" font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#8f8f8f">Each job, its last result, and its next run.</text>
+<text x="883" y="374.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">loop status, loop logs</text>
+</svg>

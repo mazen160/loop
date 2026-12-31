@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="858" height="392" viewBox="0 0 858 392" role="img" aria-label="Import crontab entries one at a time. --restore undoes it.">
+<title>Import crontab entries one at a time. --restore undoes it.</title>
+<rect x=".5" y=".5" width="857" height="391" rx="8" fill="#0a0a0a" stroke="#262626"/>
+<line x1="1" y1="40" x2="857" y2="40" stroke="#262626"/>
+<text x="24" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#8f8f8f">~</text>
+<text x="834" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">zsh</text>
+<g font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="13.5">
+<text x="24" y="70"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;import&#160;crontab</tspan></text>
+<text x="24" y="91"><tspan fill="#5c5c5c">LINE&#160;&#160;</tspan><tspan fill="#5c5c5c">JOB&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">SCHEDULE&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">SOURCE</tspan></text>
+<text x="24" y="112"><tspan fill="#ededed">1&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">backup-sh-4bb471fb&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">0&#160;2&#160;*&#160;*&#160;*&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">0&#160;2&#160;*&#160;*&#160;*&#160;/usr/local/bin/backup.sh</tspan></text>
+<text x="24" y="133"><tspan fill="#ededed">2&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">curl-eccdb8f5&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">*/15&#160;*&#160;*&#160;*&#160;*&#160;&#160;</tspan><tspan fill="#5c5c5c">*/15&#160;*&#160;*&#160;*&#160;*&#160;curl&#160;-fsS&#160;https://example.com/ping</tspan></text>
+<text x="24" y="154"><tspan fill="#ededed">3&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#ededed">mount-drives-bd516137&#160;&#160;</tspan><tspan fill="#ededed">on&#160;login&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#5c5c5c">@reboot&#160;~/bin/mount-drives</tspan></text>
+<text x="24" y="175"><tspan fill="#ededed">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#e2a336">↳&#160;@reboot&#160;approximated&#160;by&#160;login</tspan></text>
+<text x="24" y="217"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;import&#160;crontab&#160;--write&#160;--job&#160;backup-sh-4bb471fb</tspan></text>
+<text x="24" y="238"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;once&#160;backup-sh-4bb471fb</tspan></text>
+<text x="24" y="259"><tspan fill="#46a758">✓&#160;ok</tspan><tspan fill="#5c5c5c">&#160;in&#160;3.904s&#160;·&#160;recorded&#160;·&#160;loop&#160;logs&#160;backup-sh-4bb471fb&#160;--last</tspan></text>
+<text x="24" y="280"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;import&#160;crontab&#160;--write&#160;--disable-source&#160;--job&#160;backup-sh-4bb471fb</tspan></text>
+<text x="24" y="301"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;enable&#160;backup-sh-4bb471fb</tspan></text>
+<text x="24" y="322"><tspan fill="#ededed">backup-sh-4bb471fb&#160;schedule&#160;</tspan><tspan fill="#46a758">enabled</tspan></text>
+</g>
+<line x1="1" y1="348" x2="857" y2="348" stroke="#262626"/>
+<text x="24" y="374.5" font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#8f8f8f">Import crontab entries one at a time. --restore undoes it.</text>
+<text x="834" y="374.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">loop import crontab</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="826" height="434" viewBox="0 0 826 434" role="img" aria-label="Run a job once, the way the scheduler will, then turn it on.">
+<title>Run a job once, the way the scheduler will, then turn it on.</title>
+<rect x=".5" y=".5" width="825" height="433" rx="8" fill="#0a0a0a" stroke="#262626"/>
+<line x1="1" y1="40" x2="825" y2="40" stroke="#262626"/>
+<text x="24" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#8f8f8f">~</text>
+<text x="802" y="24.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">zsh</text>
+<g font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="13.5">
+<text x="24" y="70"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;add&#160;backup&#160;--cron&#160;&#x27;0&#160;9&#160;*&#160;*&#160;*&#x27;&#160;--&#160;restic&#160;backup&#160;~/Documents</tspan></text>
+<text x="24" y="91"><tspan fill="#46a758">Created</tspan><tspan fill="#ededed">&#160;~/.loop/loops/backup.yaml</tspan></text>
+<text x="24" y="133"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;once&#160;backup</tspan></text>
+<text x="24" y="154"><tspan fill="#ededed">snapshot&#160;9f2c41ab&#160;saved</tspan></text>
+<text x="24" y="175"><tspan fill="#46a758">✓&#160;ok</tspan><tspan fill="#5c5c5c">&#160;in&#160;4.812s&#160;·&#160;recorded&#160;·&#160;loop&#160;logs&#160;backup&#160;--last</tspan></text>
+<text x="24" y="217"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;enable&#160;backup</tspan></text>
+<text x="24" y="238"><tspan fill="#ededed">backup&#160;schedule&#160;</tspan><tspan fill="#46a758">enabled</tspan></text>
+<text x="24" y="280"><tspan fill="#5c5c5c">$&#160;</tspan><tspan fill="#ededed">loop&#160;next&#160;backup&#160;-n&#160;3</tspan></text>
+<text x="24" y="301"><tspan fill="#5c5c5c">Timezone&#160;</tspan><tspan fill="#ededed">Local</tspan></text>
+<text x="24" y="322"><tspan fill="#ededed">Fri&#160;2027-01-01&#160;09:00:00&#160;PST</tspan></text>
+<text x="24" y="343"><tspan fill="#ededed">Sat&#160;2027-01-02&#160;09:00:00&#160;PST</tspan></text>
+<text x="24" y="364"><tspan fill="#ededed">Sun&#160;2027-01-03&#160;09:00:00&#160;PST</tspan></text>
+</g>
+<line x1="1" y1="390" x2="825" y2="390" stroke="#262626"/>
+<text x="24" y="416.5" font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#8f8f8f">Run a job once, the way the scheduler will, then turn it on.</text>
+<text x="802" y="416.5" font-family="Geist Mono, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace" font-size="12" fill="#5c5c5c" text-anchor="end">loop add, once, enable, next</text>
+</svg>
