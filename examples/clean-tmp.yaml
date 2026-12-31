@@ -1,0 +1,10 @@
+id: clean-tmp
+name: Expire scratch files in ~/tmp
+description: >-
+  Remove files in a personal scratch folder once they are a week old. The job
+  does nothing if the folder does not exist.
+run: |
+  set -euo pipefail
+  [ -d "$HOME/tmp" ] || exit 0
+  find "$HOME/tmp" -mindepth 1 -type f -mtime +7 -print -delete
+every: 6 hours

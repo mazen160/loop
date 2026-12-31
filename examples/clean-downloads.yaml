@@ -1,0 +1,12 @@
+id: clean-downloads
+name: Clear old files from Downloads
+description: >-
+  Delete files in ~/Downloads that have not changed in 30 days, then remove
+  folders left empty. Every deleted path is printed, so loop logs shows what
+  went. On macOS, give the loop binary access to the Downloads folder in
+  System Settings > Privacy & Security > Files and Folders.
+run: |
+  set -euo pipefail
+  find "$HOME/Downloads" -mindepth 1 -type f -mtime +30 -print -delete
+  find "$HOME/Downloads" -mindepth 1 -type d -empty -print -delete
+cron: "0 10 * * *"

@@ -1,0 +1,9 @@
+id: brew-bundle-dump
+name: Record installed Homebrew packages
+description: >-
+  Write the installed formulae, casks, and taps to a Brewfile in your dotfiles
+  every Monday, so a new machine can be set up with brew bundle install.
+  Combine with backup-dotfiles to commit it.
+run: |
+  brew bundle dump --force --describe --file="$HOME/dotfiles/Brewfile"
+cron: "0 12 * * 1"

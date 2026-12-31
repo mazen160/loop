@@ -1,0 +1,27 @@
+id: git-standup
+name: Draft stand-up notes from yesterday's commits
+description: >-
+  Before stand-up, collect your commits since the last working day from every
+  repository under ~/Projects into a dated Markdown note. On Mondays it looks
+  back to Friday.
+run: |
+  set -euo pipefail
+  since=yesterday
+  if [ "$(date +%u)" = 1 ]; then
+    since="3 days ago"
+  fi
+  author=$(git config --global user.email)
+  note="$HOME/Notes/standup/$(date +%F).md"
+  mkdir -p "$(dirname "$note")"
+  {
+    echo "# Stand-up $(date +%F)"
+    for repo in "$HOME"/Projects/*/; do
+      [ -d "$repo/.git" ] || continue
+      log=$(git -C "$repo" log --since="$since" --author="$author" --format='- %s' 2>/dev/null || true)
+      if [ -n "$log" ]; then
+        printf '\n## %s\n%s\n' "$(basename "$repo")" "$log"
+      fi
+    done
+  } > "$note"
+  cat "$note"
+cron: "30 8 * * 1-5"

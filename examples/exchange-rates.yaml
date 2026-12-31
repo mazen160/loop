@@ -1,0 +1,16 @@
+id: exchange-rates
+name: Save daily exchange rates
+description: >-
+  Save the European Central Bank's reference rates as one JSON file per
+  business day, from the free Frankfurter API. The ECB publishes around 16:00
+  Frankfurt time, so the schedule uses that timezone wherever the laptop is.
+run: |
+  set -euo pipefail
+  dir="$HOME/data/exchange-rates"
+  mkdir -p "$dir"
+  curl --fail --silent --show-error --location --max-time 20 \
+    "https://api.frankfurter.app/latest?from=USD" > "$dir/$(date +%F).json"
+cron: "0 17 * * 1-5"
+timezone: Europe/Berlin
+retries: 3
+retry-delay: 10 mins

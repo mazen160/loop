@@ -1,0 +1,17 @@
+id: prune-old-backups
+name: Keep the 14 newest database dumps
+description: >-
+  Delete all but the 14 most recent dumps written by backup-postgres. Counting
+  files instead of using their age means a broken backup job never causes
+  every old dump to expire.
+workdir: ~/Backups/postgres
+run: |
+  set -euo pipefail
+  shopt -s nullglob
+  dumps=( *.dump )
+  [ "${#dumps[@]}" -gt 14 ] || exit 0
+  ls -1t -- "${dumps[@]}" | tail -n +15 | while IFS= read -r file; do
+    echo "removing $file"
+    rm -- "$file"
+  done
+cron: "0 6 * * *"

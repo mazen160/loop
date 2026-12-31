@@ -1,0 +1,7 @@
+id: brew-cleanup
+name: Remove old Homebrew versions and downloads
+description: >-
+  Delete outdated package versions and cached downloads older than 30 days.
+run: |
+  brew cleanup --prune=30
+every: weekly

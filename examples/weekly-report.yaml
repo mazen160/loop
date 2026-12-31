@@ -1,0 +1,13 @@
+id: weekly-report
+name: Generate the Friday report
+description: >-
+  Run your own report script every Friday afternoon and notify you when it is
+  ready, whether or not it succeeded. Replace the script path and arguments.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/Reports"
+  "$HOME/bin/weekly-report" --since "7 days ago" --output "$HOME/Reports/weekly-$(date +%F).md"
+cron: "0 16 * * 5"
+timeout: 30 mins
+notify: true
+notify-condition: always

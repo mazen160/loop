@@ -1,0 +1,16 @@
+id: rebuild-site
+name: Rebuild and deploy a static site
+description: >-
+  Every hour, pull the site's repository, build it with Hugo, and upload the
+  result with rsync. Scheduled builds publish posts whose dates have arrived.
+  The deploy needs an SSH key the job can use without your agent.
+workdir: ~/Projects/blog
+run: |
+  set -euo pipefail
+  git pull --ff-only --quiet
+  hugo --minify --quiet
+  rsync -az --delete public/ deploy@example.com:/var/www/blog/
+every: hourly
+timeout: 15 mins
+notify: true
+notify-condition: change

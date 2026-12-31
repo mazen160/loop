@@ -1,0 +1,15 @@
+id: archive-screenshots
+name: Move old screenshots off the Desktop
+description: >-
+  macOS only. Every Friday evening, move screenshots and screen recordings
+  older than a week from the Desktop into a folder for the month. Files with
+  the same name are never overwritten. Give the loop binary access to the
+  Desktop folder in System Settings > Privacy & Security > Files and Folders.
+run: |
+  set -euo pipefail
+  dest="$HOME/Pictures/Screenshots/$(date +%Y-%m)"
+  mkdir -p "$dest"
+  find "$HOME/Desktop" -maxdepth 1 -type f \
+    \( -name 'Screenshot *.png' -o -name 'Screen Recording *.mov' \) \
+    -mtime +7 -print -exec mv -n {} "$dest/" \;
+cron: "0 18 * * 5"

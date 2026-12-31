@@ -1,0 +1,11 @@
+id: internet-check
+name: Track internet connectivity
+description: >-
+  Check that the internet is reachable every five minutes with an HTTPS
+  request, which works on networks that block ping. loop logs internet-check
+  --failed then shows exactly when the connection dropped.
+run: |
+  curl --fail --silent --show-error --output /dev/null --max-time 5 https://1.1.1.1
+every: 5 mins
+notify: true
+notify-condition: change

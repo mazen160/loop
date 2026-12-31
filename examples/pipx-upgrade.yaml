@@ -1,0 +1,12 @@
+id: pipx-upgrade
+name: Upgrade Python command-line tools
+description: >-
+  Upgrade every tool installed with pipx once a week. pipx installs into
+  ~/.local/bin, which is not on Loop's default PATH, so this job sets PATH
+  itself.
+run: |
+  pipx upgrade-all
+env:
+  PATH: ~/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+every: weekly
+timeout: 30 mins

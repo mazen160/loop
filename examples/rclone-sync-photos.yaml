@@ -1,0 +1,13 @@
+id: rclone-sync-photos
+name: Sync exported photos to cloud storage
+description: >-
+  Push exported photos to a cloud remote every night with rclone. The remote's
+  credentials stay in rclone's own config (rclone config). sync makes the
+  remote match the source, so deletions propagate; use copy to keep them.
+run: |
+  rclone sync "$HOME/Pictures/Exports" photos-remote:exports \
+    --fast-list --transfers 8 --log-level NOTICE
+cron: "0 4 * * *"
+timeout: 4 hours
+catch-up: true
+notify: true

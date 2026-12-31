@@ -1,0 +1,14 @@
+id: npm-audit
+name: Weekly npm vulnerability audit
+description: >-
+  Fail when production dependencies have known high or critical
+  vulnerabilities. login-shell loads ~/.bash_profile so that a Node version
+  managed by nvm is on PATH; set shell to /bin/zsh if your setup is in
+  ~/.zprofile.
+workdir: ~/Projects/web
+run: |
+  npm audit --audit-level=high --omit=dev
+login-shell: true
+cron: "0 9 * * 1"
+timeout: 10 mins
+notify: true

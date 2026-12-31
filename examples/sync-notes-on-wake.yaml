@@ -1,0 +1,17 @@
+id: sync-notes-on-wake
+name: Sync a notes repository
+description: >-
+  Pull and push a Git-backed notes folder every 30 minutes, and also right
+  after login and wake, when another machine has most likely made changes.
+  Pushing over SSH needs a key the job can use without your agent.
+workdir: ~/Notes
+run: |
+  set -euo pipefail
+  git pull --rebase --autostash --quiet
+  git add -A
+  git diff --cached --quiet || git commit --quiet -m "Sync from $(hostname -s) $(date '+%F %R')"
+  git push --quiet
+every: 30 mins
+on: [login, wake]
+retries: 1
+retry-delay: 2 mins

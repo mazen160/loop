@@ -1,0 +1,17 @@
+id: journal-errors
+name: Report errors from user services
+description: >-
+  Linux with systemd only. Every hour, collect error-level messages that your
+  user services logged in the last hour, and fail if there were any. A
+  desktop notification is sent with notify-send when this flips between clean
+  and failing.
+run: |
+  errors=$(journalctl --user --priority=err --since "1 hour ago" --no-pager --quiet)
+  if [ -n "$errors" ]; then
+    printf '%s\n' "$errors"
+    exit 1
+  fi
+cron: "5 * * * *"
+notify-condition: change
+notify-command: |
+  notify-send "Loop: $LOOP_JOB_ID" "Result: $LOOP_RESULT"

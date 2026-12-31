@@ -1,0 +1,17 @@
+id: dynamic-dns-update
+name: Update a Duck DNS record
+description: >-
+  Point a Duck DNS hostname at this network's current public IP every five
+  minutes. The token is read from a file and passed to curl on stdin, so it
+  never appears in the process list or in this job. Replace myhome with your
+  subdomain.
+run: |
+  set -euo pipefail
+  token=$(cat "$HOME/.config/duckdns/token")
+  result=$(printf 'url = "https://www.duckdns.org/update?domains=myhome&token=%s&ip="\n' "$token" \
+    | curl --fail --silent --show-error --max-time 15 --config -)
+  echo "$result"
+  [ "$result" = "OK" ]
+every: 5 mins
+notify: true
+notify-condition: change

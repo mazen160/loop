@@ -1,0 +1,19 @@
+id: backup-documents
+name: Back up Documents to an external drive
+description: >-
+  Mirror ~/Documents to a backup drive every night with rsync. When the drive
+  is not mounted the run is skipped, so rsync never fills an empty mount point
+  on the internal disk. Replace /Volumes/Backup with your drive's mount point.
+run: |
+  set -euo pipefail
+  target=/Volumes/Backup
+  if [ ! -d "$target" ]; then
+    echo "backup drive $target is not mounted; skipping"
+    exit 0
+  fi
+  rsync -a --delete "$HOME/Documents/" "$target/Documents/"
+cron: "0 2 * * *"
+timeout: 2 hours
+catch-up: true
+notify: true
+notify-condition: failure

@@ -1,0 +1,12 @@
+id: backup-sqlite
+name: Hourly SQLite snapshot
+description: >-
+  Copy a live SQLite database every hour with the .backup command, which uses
+  SQLite's online backup API and is safe while the app is writing. Copying the
+  file with cp is not. Replace the database path with your app's.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/Backups/sqlite"
+  sqlite3 "$HOME/apps/notes/notes.db" ".backup '$HOME/Backups/sqlite/notes-$(date +%F-%H).db'"
+every: hourly
+timeout: 10 mins

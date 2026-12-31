@@ -1,0 +1,17 @@
+id: time-machine-age
+name: Alert when Time Machine falls behind
+description: >-
+  macOS only. Fail when the latest Time Machine backup is more than two days
+  old, which catches a disconnected or full backup disk. tmutil needs Full
+  Disk Access for the loop binary in System Settings > Privacy & Security.
+run: |
+  set -euo pipefail
+  latest=$(tmutil latestbackup)
+  stamp=$(basename "$latest" | cut -c1-10)
+  age_days=$(( ( $(date +%s) - $(date -j -f %Y-%m-%d "$stamp" +%s) ) / 86400 ))
+  echo "latest backup $stamp, $age_days days ago"
+  [ "$age_days" -le 2 ]
+every: daily
+catch-up: true
+notify: true
+notify-condition: change

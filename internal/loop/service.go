@@ -1,0 +1,334 @@
+package loop
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const serviceMarker = "Managed by Loop"
+
+type serviceManager struct {
+	platform, binary, path, domain string
+	call                           func(context.Context, string, ...string) ([]byte, error)
+}
+
+func (a application) manager(platform, binary string) serviceManager {
+	s := serviceManager{platform: platform, binary: binary, domain: "gui/" + strconv.Itoa(os.Getuid())}
+	if platform == "darwin" {
+		s.path = filepath.Join(a.home, "Library", "LaunchAgents", "loop.daemon.plist")
+	}
+	if platform == "linux" {
+		s.path = filepath.Join(a.home, ".config", "systemd", "user", "loop.service")
+	}
+	s.call = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+		defer cancel()
+		return exec.CommandContext(ctx, name, args...).CombinedOutput()
+	}
+	return s
+}
+
+func (s serviceManager) unit() string {
+	if s.platform == "darwin" {
+		return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Managed by Loop -->
+<plist version="1.0">
+<dict>
+<key>Label</key><string>loop.daemon</string>
+<key>ProgramArguments</key><array><string>%s</string><string>daemon</string></array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+</dict>
+</plist>
+`, html.EscapeString(s.binary))
+	}
+	path := strings.ReplaceAll(strings.ReplaceAll(s.binary, "%", "%%"), "$", "$$")
+	return fmt.Sprintf(`# Managed by Loop
+[Unit]
+Description=Loop user scheduler
+
+[Service]
+ExecStart=%q daemon
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=default.target
+`, path)
+}
+
+func (a application) confirm(message string) error {
+	fmt.Fprintf(a.stderr, "%s [y/N] ", message)
+	if a.stdin == nil {
+		return errors.New("confirmation requires input")
+	}
+	scanner := bufio.NewScanner(a.stdin)
+	if !scanner.Scan() {
+		if err := scanner.Err(); err != nil {
+			return err
+		}
+		return errors.New("confirmation declined")
+	}
+	switch strings.TrimSpace(strings.ToLower(scanner.Text())) {
+	case "y", "yes":
+		return nil
+	default:
+		return errors.New("confirmation declined")
+	}
+}
+
+func (s serviceManager) invoke(ctx context.Context, name string, args ...string) error {
+	body, err := s.call(ctx, name, args...)
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s %s: %w (%s)", name, strings.Join(args, " "), err, strings.TrimSpace(string(body)))
+}
+
+func (s serviceManager) nativeState(ctx context.Context) (loaded bool, pid int, err error) {
+	if s.platform == "darwin" {
+		body, err := s.call(ctx, "launchctl", "print", s.domain+"/loop.daemon")
+		if err != nil {
+			if strings.Contains(string(body), "Could not find service") || strings.Contains(string(body), "No such process") {
+				return false, 0, nil
+			}
+			return false, 0, fmt.Errorf("launchctl print: %w (%s)", err, strings.TrimSpace(string(body)))
+		}
+		for line := range strings.Lines(string(body)) {
+			if value, ok := strings.CutPrefix(strings.TrimSpace(line), "pid = "); ok {
+				pid, _ = strconv.Atoi(strings.TrimSpace(value))
+				break
+			}
+		}
+		return true, pid, nil
+	}
+	body, err := s.call(ctx, "systemctl", "--user", "show", "--property=LoadState", "--property=MainPID", "loop.service")
+	if err != nil {
+		return false, 0, fmt.Errorf("systemctl --user show: %w (%s)", err, strings.TrimSpace(string(body)))
+	}
+	for line := range strings.Lines(string(body)) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		switch key {
+		case "LoadState":
+			loaded = value != "not-found"
+		case "MainPID":
+			pid, _ = strconv.Atoi(value)
+		}
+	}
+	return loaded, pid, nil
+}
+
+// startsAtLogin reports whether the service manager will start Loop at login:
+// launchctl disable and systemctl --user disable both turn that off.
+func (s serviceManager) startsAtLogin(ctx context.Context) (bool, error) {
+	if s.platform == "darwin" {
+		body, err := s.call(ctx, "launchctl", "print-disabled", s.domain)
+		if err != nil {
+			return false, fmt.Errorf("launchctl print-disabled: %w (%s)", err, strings.TrimSpace(string(body)))
+		}
+		for line := range strings.Lines(string(body)) {
+			if label, state, ok := strings.Cut(strings.TrimSpace(line), "=>"); ok && strings.TrimSpace(label) == `"loop.daemon"` {
+				state = strings.TrimSpace(state)
+				return state != "disabled" && state != "true", nil
+			}
+		}
+		return true, nil
+	}
+	// is-enabled exits non-zero for disabled units, so read the answer first.
+	body, err := s.call(ctx, "systemctl", "--user", "is-enabled", "loop.service")
+	switch strings.TrimSpace(string(body)) {
+	case "enabled", "enabled-runtime", "linked", "linked-runtime":
+		return true, nil
+	case "disabled", "masked", "masked-runtime", "static", "indirect":
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("systemctl --user is-enabled: %w (%s)", err, strings.TrimSpace(string(body)))
+	}
+	return false, nil
+}
+
+func (a application) staleService() string {
+	binary, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	s := a.manager(runtime.GOOS, binary)
+	if s.path == "" {
+		return ""
+	}
+	body, err := os.ReadFile(s.path)
+	if err == nil && strings.Contains(string(body), serviceMarker) && !bytes.Equal(body, []byte(s.unit())) {
+		return "Loop service definition differs from this binary. Reinstall with loop service install."
+	}
+	return ""
+}
+
+func (a application) service(ctx context.Context, s serviceManager, action string) error {
+	if s.path == "" {
+		return fmt.Errorf("per-user service is unsupported on %s; use loop daemon", s.platform)
+	}
+	body, readErr := os.ReadFile(s.path)
+	exists := readErr == nil
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return readErr
+	}
+	if action == "status" {
+		loaded, pid, err := s.nativeState(ctx)
+		if err != nil {
+			return err
+		}
+		info, _, err := a.daemonStatus()
+		if err != nil {
+			return err
+		}
+		heartbeat := "-"
+		if pid != 0 && info.PID == pid && !info.Heartbeat.IsZero() {
+			heartbeat = time.Since(info.Heartbeat).Round(time.Second).String() + " ago"
+		}
+		atLogin := false
+		if exists {
+			if atLogin, err = s.startsAtLogin(ctx); err != nil {
+				return err
+			}
+		}
+		fmt.Fprintf(a.stdout, "installed %t   enabled %t   loaded %t   PID %d   heartbeat %s\n%s\n", exists, atLogin, loaded, pid, heartbeat, s.path)
+		if exists && !bytes.Equal(body, []byte(s.unit())) {
+			fmt.Fprintln(a.stdout, "Service definition differs from this binary. Review it and run loop service install.")
+		}
+		return nil
+	}
+	installing := action == "install" || action == "enable"
+	if !installing && !exists {
+		return errors.New("service is not installed; use loop service enable")
+	}
+	if exists && !strings.Contains(string(body), serviceMarker) {
+		return fmt.Errorf("service file %s is not managed by Loop", s.path)
+	}
+
+	serviceLock, err := acquire(filepath.Join(a.files.stateDir, "service.lock"), false)
+	if err != nil {
+		return err
+	}
+	defer serviceLock.Close()
+	loaded, _, err := s.nativeState(ctx)
+	if err != nil && !(s.platform == "darwin" && installing && !exists) {
+		return fmt.Errorf("%w; use loop daemon if the user service manager is unavailable", err)
+	}
+	if err := a.confirm(fmt.Sprintf("%s the per-user Loop service at %s?", action, s.path)); err != nil {
+		return err
+	}
+	if installing {
+		return a.installService(ctx, s, loaded, body)
+	}
+	if s.platform == "darwin" {
+		target := s.domain + "/loop.daemon"
+		switch action {
+		case "disable":
+			// Record the override first so launchd does not start it at login.
+			if err := s.invoke(ctx, "launchctl", "disable", target); err != nil {
+				return err
+			}
+			if loaded {
+				return s.invoke(ctx, "launchctl", "bootout", target)
+			}
+			return nil
+		case "start":
+			if !loaded {
+				return s.invoke(ctx, "launchctl", "bootstrap", s.domain, s.path)
+			}
+			return s.invoke(ctx, "launchctl", "kickstart", target)
+		case "restart":
+			if !loaded {
+				return s.invoke(ctx, "launchctl", "bootstrap", s.domain, s.path)
+			}
+			return s.invoke(ctx, "launchctl", "kickstart", "-k", target)
+		case "stop", "uninstall":
+			if loaded {
+				if err := s.invoke(ctx, "launchctl", "bootout", target); err != nil {
+					return err
+				}
+			}
+		}
+	} else {
+		if action == "uninstall" || action == "disable" {
+			if err := s.invoke(ctx, "systemctl", "--user", "disable", "--now", "loop.service"); err != nil {
+				return err
+			}
+		} else {
+			return s.invoke(ctx, "systemctl", "--user", action, "loop.service")
+		}
+	}
+	if action == "uninstall" {
+		if err := os.Remove(s.path); err != nil {
+			return err
+		}
+		if s.platform == "linux" {
+			return s.invoke(ctx, "systemctl", "--user", "daemon-reload")
+		}
+	}
+	return nil
+}
+
+func (a application) installService(ctx context.Context, s serviceManager, loaded bool, previous []byte) error {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return err
+	}
+	write := func(body []byte) error {
+		return replaceFile(s.path, func(w io.Writer) error { _, err := w.Write(body); return err })
+	}
+	if err := write([]byte(s.unit())); err != nil {
+		return err
+	}
+	var err error
+	if s.platform == "darwin" {
+		// Clear any launchctl disable override, or bootstrap refuses the service.
+		err = s.invoke(ctx, "launchctl", "enable", s.domain+"/loop.daemon")
+		if err == nil && loaded {
+			err = s.invoke(ctx, "launchctl", "bootout", s.domain+"/loop.daemon")
+		}
+		if err == nil {
+			err = s.invoke(ctx, "launchctl", "bootstrap", s.domain, s.path)
+		}
+	} else {
+		err = s.invoke(ctx, "systemctl", "--user", "daemon-reload")
+		if err == nil {
+			err = s.invoke(ctx, "systemctl", "--user", "enable", "--now", "loop.service")
+		}
+		if err == nil && loaded {
+			err = s.invoke(ctx, "systemctl", "--user", "restart", "loop.service")
+		}
+	}
+	if err != nil {
+		if previous == nil {
+			return errors.Join(err, os.Remove(s.path))
+		}
+		restoreErr := write(previous)
+		if restoreErr == nil {
+			if s.platform == "linux" {
+				restoreErr = s.invoke(ctx, "systemctl", "--user", "daemon-reload")
+			} else if loaded {
+				active, _, checkErr := s.nativeState(ctx)
+				if checkErr == nil && !active {
+					restoreErr = s.invoke(ctx, "launchctl", "bootstrap", s.domain, s.path)
+				}
+			}
+		}
+		return errors.Join(err, restoreErr)
+	}
+	fmt.Fprintln(a.stdout, s.path)
+	return nil
+}

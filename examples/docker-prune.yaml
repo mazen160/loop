@@ -1,0 +1,9 @@
+id: docker-prune
+name: Prune unused Docker data
+description: >-
+  Remove stopped containers, unused networks, dangling images, and build cache
+  older than a week. Images used by any container and named volumes are kept.
+run: |
+  docker system prune --force --filter "until=168h"
+cron: "0 3 * * 0"
+timeout: 30 mins

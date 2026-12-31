@@ -1,0 +1,12 @@
+id: rotate-app-logs
+name: Compress and expire rotated app logs
+description: >-
+  For an app that rotates its own logs (app.log.1, app.log.2026-12-27),
+  compress rotated files older than a day and delete compressed ones after 30
+  days. The live app.log is never touched.
+workdir: ~/apps/myapp/logs
+run: |
+  set -euo pipefail
+  find . -maxdepth 1 -type f -name '*.log.*' ! -name '*.gz' -mtime +0 -exec gzip -9 {} +
+  find . -maxdepth 1 -type f -name '*.gz' -mtime +30 -print -delete
+cron: "15 0 * * *"

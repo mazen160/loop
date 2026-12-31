@@ -1,0 +1,18 @@
+id: backup-dotfiles
+name: Commit and push dotfiles
+description: >-
+  Snapshot a dotfiles repository every evening and push it, but only when
+  something changed. Jobs do not inherit your SSH agent: to push over SSH, set
+  SSH_AUTH_SOCK under env or use a deploy key without a passphrase.
+workdir: ~/dotfiles
+run: |
+  set -euo pipefail
+  git add -A
+  if git diff --cached --quiet; then
+    echo "no changes"
+    exit 0
+  fi
+  git commit --quiet -m "Automatic snapshot $(date '+%F %R')"
+  git push --quiet
+cron: "0 21 * * *"
+notify: true

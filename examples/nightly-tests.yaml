@@ -1,0 +1,15 @@
+id: nightly-tests
+name: Run the test suite against the latest main
+description: >-
+  Pull the latest main branch each weeknight and run the full test suite,
+  including the slow tests you skip locally. Notifies once when the suite
+  starts failing and once when it recovers.
+workdir: ~/Projects/app
+run: |
+  set -euo pipefail
+  git pull --ff-only --quiet
+  make test
+cron: "0 1 * * 1-5"
+timeout: 1 hour
+notify: true
+notify-condition: change

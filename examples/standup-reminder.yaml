@@ -1,0 +1,8 @@
+id: standup-reminder
+name: Remind me before stand-up
+description: >-
+  macOS only. Show a notification with a sound five minutes before the
+  weekday stand-up. On Linux, replace the command with notify-send.
+run: |
+  osascript -e 'display notification "Stand-up starts in 5 minutes" with title "Loop" sound name "Glass"'
+cron: "55 9 * * 1-5"

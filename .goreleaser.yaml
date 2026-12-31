@@ -1,0 +1,45 @@
+version: 2
+
+project_name: loop
+
+builds:
+  - id: loop
+    main: ./cmd/loop
+    binary: loop
+    flags: [-trimpath]
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+      - -X loop/internal/loop.version={{ .Version }}
+      - -X loop/internal/loop.commit={{ .ShortCommit }}
+
+archives:
+  - id: loop
+    formats: [tar.gz]
+    name_template: "loop_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - examples/*
+
+checksum:
+  name_template: SHA256SUMS
+  algorithm: sha256
+
+changelog:
+  use: github-native
+
+brews:
+  - name: loop
+    repository:
+      owner: mazen160
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: https://github.com/mazen160/loop
+    description: Per-user scheduled shell jobs on macOS and Linux
+    license: MIT
+    install: bin.install "loop"
+    test: system "#{bin}/loop", "version"

@@ -1,0 +1,16 @@
+id: restic-prune
+name: Weekly restic retention and check
+description: >-
+  Apply the retention policy to the restic repository once a week, then
+  verify its structure. Runs on Sunday after the nightly backup finishes. Uses
+  the same repository settings as restic-backup.
+run: |
+  set -euo pipefail
+  restic forget --prune --keep-daily 7 --keep-weekly 5 --keep-monthly 12
+  restic check
+env:
+  RESTIC_REPOSITORY: sftp:backup@nas.local:/srv/restic
+  RESTIC_PASSWORD_FILE: ~/.config/restic/password
+cron: "0 5 * * 0"
+timeout: 4 hours
+notify: true

@@ -1,0 +1,15 @@
+id: govulncheck
+name: Weekly Go vulnerability scan
+description: >-
+  Run govulncheck on a Go module every Monday. It reports only
+  vulnerabilities in code paths your program actually calls. Install it with
+  go install golang.org/x/vuln/cmd/govulncheck@latest; PATH includes ~/go/bin
+  for that reason.
+workdir: ~/Projects/service
+run: |
+  govulncheck ./...
+env:
+  PATH: ~/go/bin:/opt/homebrew/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
+cron: "0 9 * * 1"
+timeout: 15 mins
+notify: true

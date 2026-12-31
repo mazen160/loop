@@ -1,0 +1,16 @@
+id: github-repo-stats
+name: Record a repository's stars and issues
+description: >-
+  Append a daily row of stars, forks, and open issues for a GitHub repository
+  to a CSV file, building a history GitHub does not show. Uses the GitHub CLI,
+  which keeps its own login. Replace cli/cli with your repository.
+run: |
+  set -euo pipefail
+  repo=cli/cli
+  file="$HOME/data/github/$(echo "$repo" | tr / -).csv"
+  mkdir -p "$(dirname "$file")"
+  [ -f "$file" ] || echo "date,stars,forks,open_issues" > "$file"
+  gh api "repos/$repo" \
+    --jq '[(now | strftime("%Y-%m-%d")), .stargazers_count, .forks_count, .open_issues_count] | @csv' >> "$file"
+every: daily
+catch-up: true

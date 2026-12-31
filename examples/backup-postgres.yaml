@@ -1,0 +1,21 @@
+id: backup-postgres
+name: Nightly PostgreSQL dump
+description: >-
+  Dump the app database with pg_dump in custom format, one file per day. The
+  password comes from ~/.pgpass, never from this file. Homebrew installs
+  pg_dump outside the default PATH; add its bin directory to PATH under env.
+  Pair with prune-old-backups to keep the last two weeks.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/Backups/postgres"
+  pg_dump --format=custom --file="$HOME/Backups/postgres/app-$(date +%F).dump" "$PGDATABASE"
+env:
+  PGHOST: localhost
+  PGUSER: app
+  PGDATABASE: app
+  PGPASSFILE: ~/.pgpass
+cron: "30 1 * * *"
+timeout: 30 mins
+retries: 1
+retry-delay: 5 mins
+notify: true

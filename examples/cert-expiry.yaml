@@ -1,0 +1,13 @@
+id: cert-expiry
+name: Warn before a TLS certificate expires
+description: >-
+  Fail when the certificate served by a host expires within 14 days, which
+  catches a broken renewal while there is still time to fix it. The output
+  shows the expiry date. Replace example.com with your host.
+run: |
+  set -euo pipefail
+  host=example.com
+  echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
+    | openssl x509 -noout -enddate -checkend 1209600
+cron: "0 8 * * *"
+notify: true

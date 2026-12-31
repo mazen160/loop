@@ -1,0 +1,14 @@
+id: heartbeat-ping
+name: Report a nightly job to a dead man's switch
+description: >-
+  Run a nightly script, then ping an external monitor such as
+  healthchecks.io. If the machine is off or the job never finishes, the
+  missing ping alerts you, which a local notification cannot do. Replace the
+  script and the check URL.
+run: |
+  set -euo pipefail
+  "$HOME/bin/nightly-sync"
+  curl --fail --silent --show-error --max-time 10 --retry 3 --output /dev/null \
+    https://hc-ping.com/your-check-uuid
+cron: "0 4 * * *"
+timeout: 1 hour

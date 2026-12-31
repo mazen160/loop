@@ -1,0 +1,13 @@
+id: brew-outdated
+name: List outdated Homebrew packages
+description: >-
+  Refresh Homebrew's package index every Monday morning and list what is out
+  of date, without upgrading anything. Read the list with
+  loop logs brew-outdated --last.
+run: |
+  set -euo pipefail
+  brew update --quiet
+  brew outdated --verbose
+cron: "0 9 * * 1"
+notify: true
+notify-condition: always

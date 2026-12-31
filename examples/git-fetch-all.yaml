@@ -1,0 +1,19 @@
+id: git-fetch-all
+name: Fetch every repository under ~/Projects
+description: >-
+  Keep remote branches current in every repository so git status and branch
+  comparisons are accurate without waiting on the network. Repositories that
+  fail to fetch are listed and fail the run, but the rest still update.
+  Fetching over SSH needs a key the job can use without your agent.
+run: |
+  status=0
+  for repo in "$HOME"/Projects/*/; do
+    [ -d "$repo/.git" ] || continue
+    if ! git -C "$repo" fetch --all --prune --quiet; then
+      echo "fetch failed: $repo" >&2
+      status=1
+    fi
+  done
+  exit "$status"
+every: 30 mins
+timeout: 10 mins

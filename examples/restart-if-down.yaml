@@ -1,0 +1,14 @@
+id: restart-if-down
+name: Restart a small server if it stopped
+description: >-
+  The classic cron watchdog. Every two minutes, start the server in the
+  background if it is not running. Restarts appear in loop logs. For anything
+  important, prefer a launchd or systemd service with its own restart policy.
+workdir: ~/apps/myapp
+run: |
+  if pgrep -f "$HOME/apps/myapp/server" >/dev/null; then
+    exit 0
+  fi
+  echo "server not running; starting it"
+  nohup "$HOME/apps/myapp/server" >> server.log 2>&1 &
+every: 2 mins

@@ -1,0 +1,15 @@
+id: sync-calendar-ics
+name: Mirror a shared calendar feed
+description: >-
+  Download an iCalendar feed every 30 minutes for a local calendar app or
+  script. Private feed URLs act as passwords, so the URL is read from a file
+  and passed to curl on stdin. The file is replaced only after a complete
+  download.
+run: |
+  set -euo pipefail
+  dest="$HOME/Calendars/team.ics"
+  mkdir -p "$(dirname "$dest")"
+  printf 'url = "%s"\n' "$(cat "$HOME/.config/calendars/team-ics-url")" \
+    | curl --fail --silent --show-error --location --max-time 30 --output "$dest.tmp" --config -
+  mv "$dest.tmp" "$dest"
+every: 30 mins

@@ -1,0 +1,19 @@
+id: restic-backup
+name: Encrypted restic backup of home
+description: >-
+  Back up the home directory to a restic repository every night. The
+  repository password is read from a file, never stored here. catch-up runs
+  one backup after the laptop sleeps through 03:00. The SFTP repository needs
+  an SSH key the job can use without your agent.
+run: |
+  restic backup --one-file-system --exclude-caches \
+    --exclude-file="$HOME/.config/restic/excludes" "$HOME"
+env:
+  RESTIC_REPOSITORY: sftp:backup@nas.local:/srv/restic
+  RESTIC_PASSWORD_FILE: ~/.config/restic/password
+cron: "0 3 * * *"
+timeout: 3 hours
+retries: 2
+retry-delay: 10 mins
+catch-up: true
+notify: true

@@ -1,0 +1,9 @@
+id: stretch-reminder
+name: Hourly break reminder during work hours
+description: >-
+  macOS only. Remind you to stand up and stretch ten minutes before each hour
+  from 09:50 to 16:50 on weekdays. On Linux, replace the command with
+  notify-send.
+run: |
+  osascript -e 'display notification "Stand up, stretch, and look away from the screen." with title "Break"'
+cron: "50 9-16 * * 1-5"

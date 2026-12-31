@@ -1,0 +1,13 @@
+id: geoip-update
+name: Refresh MaxMind GeoIP databases
+description: >-
+  Download fresh GeoLite2 databases the morning after MaxMind publishes them
+  on Tuesdays and Fridays. The account ID and license key live in GeoIP.conf,
+  not in this file. Retries cover MaxMind's occasional rate limits.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/geoip"
+  geoipupdate -f "$HOME/.config/GeoIP.conf" -d "$HOME/geoip"
+cron: "0 5 * * 3,6"
+retries: 2
+retry-delay: 30 mins

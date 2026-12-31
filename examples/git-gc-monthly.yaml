@@ -1,0 +1,15 @@
+id: git-gc-monthly
+name: Garbage-collect local repositories
+description: >-
+  Pack loose objects and prune unreachable ones in every repository under
+  ~/Projects on the first of each month, which keeps large repositories fast.
+run: |
+  set -euo pipefail
+  for repo in "$HOME"/Projects/*/; do
+    if [ -d "$repo/.git" ]; then
+      echo "gc $repo"
+      git -C "$repo" gc --quiet
+    fi
+  done
+cron: "0 11 1 * *"
+timeout: 1 hour

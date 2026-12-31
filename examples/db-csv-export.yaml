@@ -1,0 +1,18 @@
+id: db-csv-export
+name: Export last week's signups to CSV
+description: >-
+  Run a reporting query against PostgreSQL every weekday morning and save the
+  result as CSV for a spreadsheet. Connect as a read-only role; the password
+  comes from ~/.pgpass.
+run: |
+  set -euo pipefail
+  out="$HOME/Reports/signups-$(date +%F).csv"
+  mkdir -p "$(dirname "$out")"
+  psql --no-psqlrc --quiet -c "\copy (select date_trunc('day', created_at)::date as day, count(*) as signups from users where created_at >= now() - interval '7 days' group by 1 order by 1) to '$out' with csv header"
+env:
+  PGHOST: localhost
+  PGDATABASE: app
+  PGUSER: reporting
+  PGPASSFILE: ~/.pgpass
+cron: "0 7 * * 1-5"
+timeout: 10 mins

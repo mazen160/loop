@@ -1,0 +1,11 @@
+id: clean-xcode-derived-data
+name: Clear stale Xcode DerivedData
+description: >-
+  macOS only. Remove Xcode build folders for projects not built in two weeks.
+  DerivedData often grows to tens of gigabytes and Xcode rebuilds it on demand.
+run: |
+  set -euo pipefail
+  dir="$HOME/Library/Developer/Xcode/DerivedData"
+  [ -d "$dir" ] || exit 0
+  find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime +14 -print -exec rm -rf {} +
+cron: "0 13 * * 5"

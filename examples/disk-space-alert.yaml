@@ -1,0 +1,12 @@
+id: disk-space-alert
+name: Alert when the disk is almost full
+description: >-
+  Fail when the volume holding your home directory is 90 percent full or more.
+  The output always records the current usage, so loop logs shows the trend.
+run: |
+  used=$(df -P "$HOME" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+  echo "home volume ${used}% full"
+  [ "$used" -lt 90 ]
+every: 30 mins
+notify: true
+notify-condition: change

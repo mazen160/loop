@@ -1,0 +1,13 @@
+id: archive-projects
+name: Weekly tarball of project sources
+description: >-
+  Archive ~/Projects every Sunday, leaving out dependency and build folders
+  that can be regenerated. Pair with a pruning job to keep a few weeks.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/Backups/projects"
+  tar -czf "$HOME/Backups/projects/projects-$(date +%F).tar.gz" \
+    --exclude=node_modules --exclude=.venv --exclude=target --exclude=dist \
+    -C "$HOME" Projects
+cron: "0 5 * * 0"
+timeout: 1 hour

@@ -1,0 +1,14 @@
+id: backup-mysql
+name: Nightly MySQL dump
+description: >-
+  Dump the app database with mysqldump in a single transaction, so InnoDB
+  tables stay consistent without locking, and compress it. Credentials live
+  in ~/.my.cnf (mode 600) under a [client] section, never on the command line.
+run: |
+  set -euo pipefail
+  mkdir -p "$HOME/Backups/mysql"
+  mysqldump --defaults-extra-file="$HOME/.my.cnf" --single-transaction --routines --triggers app \
+    | gzip > "$HOME/Backups/mysql/app-$(date +%F).sql.gz"
+cron: "45 1 * * *"
+timeout: 30 mins
+notify: true

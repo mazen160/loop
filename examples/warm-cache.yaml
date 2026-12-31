@@ -1,0 +1,12 @@
+id: warm-cache
+name: Keep a site's cache warm
+description: >-
+  Request the first 100 pages in a sitemap every 15 minutes so a CDN or page
+  cache never serves a cold page to a visitor. Replace the sitemap URL.
+run: |
+  set -euo pipefail
+  curl --fail --silent --show-error --max-time 20 https://example.com/sitemap.xml \
+    | grep -o '<loc>[^<]*' | sed 's/<loc>//' | awk 'NR <= 100' \
+    | xargs -n 1 curl --fail --silent --show-error --output /dev/null --max-time 20
+every: 15 mins
+timeout: 10 mins

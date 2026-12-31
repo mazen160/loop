@@ -1,0 +1,16 @@
+id: daily-journal
+name: Create today's journal note
+description: >-
+  Create a dated Markdown note with a small template every morning, so it is
+  waiting when you sit down. An existing note is never overwritten. catch-up
+  creates it later if the laptop was asleep at 06:00.
+run: |
+  set -euo pipefail
+  note="$HOME/Notes/journal/$(date +%Y)/$(date +%F).md"
+  mkdir -p "$(dirname "$note")"
+  if [ ! -e "$note" ]; then
+    printf '# %s\n\n## Plan\n\n## Notes\n\n## Done\n' "$(date '+%A, %B %d')" > "$note"
+    echo "created $note"
+  fi
+cron: "0 6 * * *"
+catch-up: true

@@ -1,0 +1,13 @@
+id: apt-upgradable
+name: List pending apt upgrades
+description: >-
+  Debian and Ubuntu only. List packages with available upgrades each morning,
+  using the package index the system's apt timer already refreshes. Needs no
+  root access and installs nothing. Sends a desktop notification with
+  notify-send.
+run: |
+  apt list --upgradable 2>/dev/null | tail -n +2
+cron: "0 9 * * *"
+notify-condition: always
+notify-command: |
+  notify-send "Loop: $LOOP_JOB_ID" "Run loop logs $LOOP_JOB_ID --last to see pending upgrades"

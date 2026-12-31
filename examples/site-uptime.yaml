@@ -1,0 +1,13 @@
+id: site-uptime
+name: Check that a website responds
+description: >-
+  Request a health endpoint every five minutes. Two quick retries absorb a
+  single dropped request, and change notifications fire once when the site
+  goes down and once when it recovers. Replace the URL with yours.
+run: |
+  curl --fail --silent --show-error --output /dev/null --max-time 10 https://example.com/health
+every: 5 mins
+retries: 2
+retry-delay: 20 secs
+notify: true
+notify-condition: change

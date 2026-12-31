@@ -1,0 +1,15 @@
+id: docker-unhealthy
+name: Alert on unhealthy Docker containers
+description: >-
+  Fail when any container's health check reports unhealthy, and name the
+  containers in the output. Only containers that define a HEALTHCHECK are
+  covered.
+run: |
+  unhealthy=$(docker ps --filter health=unhealthy --format '{{.Names}}')
+  if [ -n "$unhealthy" ]; then
+    echo "unhealthy containers: $unhealthy"
+    exit 1
+  fi
+every: 5 mins
+notify: true
+notify-condition: change
