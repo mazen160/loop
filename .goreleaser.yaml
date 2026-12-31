@@ -31,15 +31,3 @@ checksum:
 
 changelog:
   use: github-native
-
-homebrew_casks:
-  - name: loop
-    repository:
-      owner: mazen160
-      name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    directory: Casks
-    homepage: "https://github.com/mazen160/loop"
-    description: "Per-user scheduled shell jobs on macOS and Linux"
-    binaries:
-      - loop

@@ -32,7 +32,6 @@ Loop is the same idea with the blind spots removed:
 ## Install
 
 ```sh
-brew install mazen160/tap/loop                       # Homebrew
 go install github.com/mazen160/loop/cmd/loop@latest  # Go 1.26+
 ```
 

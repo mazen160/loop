@@ -4,6 +4,9 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Removed
+- The Homebrew cask from releases. Install with `go install` or a release archive for now.
+
 ## [0.1.2] - 2026-12-31
 
 ### Added

@@ -36,4 +36,4 @@ Keep each PR to one change, explain why it's needed, and make sure CI passes. Sm
 
 ## Releases
 
-Maintainers push a `vX.Y.Z` tag. The release workflow runs GoReleaser, which publishes macOS and Linux archives for amd64 and arm64, `SHA256SUMS`, and the Homebrew cask in `mazen160/homebrew-tap` (it needs the `HOMEBREW_TAP_GITHUB_TOKEN` secret). To try a release locally, run `goreleaser release --snapshot --clean`.
+Maintainers push a `vX.Y.Z` tag. The release workflow runs GoReleaser, which publishes macOS and Linux archives for amd64 and arm64, and `SHA256SUMS`. To try a release locally, run `goreleaser release --snapshot --clean`.
