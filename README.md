@@ -238,7 +238,7 @@ go test -race ./...
 go vet ./...
 ```
 
-Releases are built by GoReleaser from a tag: push `vX.Y.Z` and the release workflow publishes macOS and Linux archives for amd64 and arm64, `SHA256SUMS`, and the Homebrew formula in `mazen160/homebrew-tap` (needs a `HOMEBREW_TAP_GITHUB_TOKEN` secret). Run it locally with `goreleaser release --clean`.
+Releases are built by GoReleaser from a tag: push `vX.Y.Z` and the release workflow publishes macOS and Linux archives for amd64 and arm64, `SHA256SUMS`, and the Homebrew cask in `mazen160/homebrew-tap` (needs a `HOMEBREW_TAP_GITHUB_TOKEN` secret). Run it locally with `goreleaser release --clean`.
 
 ## License
 
