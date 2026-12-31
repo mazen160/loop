@@ -86,7 +86,7 @@ func (a application) status(target string, jsonOutput bool) (int, error) {
 			row.Error = problem
 		}
 		if row.State == "invalid" || row.Error != "" ||
-			row.Enabled && row.State != "manual" && (row.Runner == nil || a.lastRunFailed(row.ID)) {
+			row.Enabled && row.State != "on demand" && (row.Runner == nil || a.lastRunFailed(row.ID)) {
 			code = 1
 		}
 		rows = append(rows, row)
@@ -144,10 +144,18 @@ func (a application) status(target string, jsonOutput bool) (int, error) {
 		if row.Enabled && row.Runner != nil && !row.Runner.Next.IsZero() {
 			next = row.Runner.Next.Local().Format("Jan 02 15:04 MST") + " (" + in(row.Runner.Next, now) + ")"
 		}
-		t.row(t.paint(row.ID, a.out.bold), row.Schedule, t.paint(row.State, a.out.result), t.paint(last, dash(a.out)), t.paint(result, a.out.result), t.paint(next, dash(a.out)))
+		state := row.State
+		if state == "on demand" { // the schedule column already says so
+			state = "-"
+		}
+		t.row(t.paint(row.ID, a.out.bold), row.Schedule, t.paint(state, a.out.result), t.paint(last, dash(a.out)), t.paint(result, a.out.result), t.paint(next, dash(a.out)))
 	}
 	if err := t.write(a.stdout); err != nil {
 		return 1, err
+	}
+	if !running && slices.ContainsFunc(rows, func(r jobStatus) bool { return r.State == "no runner" }) {
+		fmt.Fprintf(a.stdout, "\n%s Enabled jobs only run while a runner is active.\n  Run %s to run them in the background, or %s to run one in the foreground.\n",
+			a.out.yellow("No runner is active."), a.out.bold("loop service enable"), a.out.bold("loop run <job>"))
 	}
 	for _, row := range rows {
 		if row.Error != "" { // name the file, since two files can share an ID
@@ -259,7 +267,7 @@ func (a application) inspectJob(j job, row *jobStatus, verbose bool) error {
 	case busy:
 		row.State = "running"
 	case j.Every == "" && j.Cron == "" && len(j.On) == 0:
-		row.State = "manual" // no schedule, so enablement does not apply
+		row.State = "on demand" // no schedule, so enablement does not apply
 	case !row.Enabled:
 		row.State = "disabled"
 	case !held:
@@ -297,12 +305,15 @@ func (a application) next(target, timezone string, count int, now time.Time) err
 	if timezone != "" {
 		j.Timezone = timezone
 	}
+	if j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+		return fmt.Errorf("%s runs on demand only, so it has no schedule to preview; add every: or cron: with loop edit %s", j.ID, j.ID)
+	}
 	spec, err := j.timing(a.settings.zone, false)
 	if err != nil {
 		return err
 	}
 	if spec.interval == 0 && spec.cron == nil {
-		return errors.New("event triggers have no predictable run time")
+		return fmt.Errorf("%s runs on events (%s), so it has no predictable run time", j.ID, strings.Join(j.On, ", "))
 	}
 	next := spec.first(now)
 	if spec.interval > 0 {
@@ -321,10 +332,10 @@ func (a application) next(target, timezone string, count int, now time.Time) err
 			}
 		}
 		if !held {
-			fmt.Fprintln(a.stdout, "Assumed interval start: now")
+			fmt.Fprintln(a.stdout, a.out.dim("Starting from now; intervals count from the last run."))
 		}
 	}
-	fmt.Fprintln(a.stdout, "timezone", spec.timezone)
+	fmt.Fprintln(a.stdout, a.out.dim("Timezone"), spec.timezone)
 	_, previousOffset := now.In(spec.timezone).Zone()
 	for range count {
 		if next.IsZero() {

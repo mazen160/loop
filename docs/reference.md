@@ -80,7 +80,7 @@ Each attempt appends a record to `~/.loop/logs/<job>.jsonl` with run ID, job ID,
 | `missed` | The machine was asleep or no runner was active |
 | `unknown` | The runner stopped mid-run |
 
-`loop logs <job>` shows the last 20 runs, `--failed` filters failures, `--last` or `--run <id>` prints output, `-f` follows new runs, and `loop logs daemon` reads the supervisor log. The supervisor writes `~/.loop/logs/daemon.log` (1 MiB, one rotation).
+`loop logs <job>` shows the last 20 runs, `--failed` filters failures, `--last` or `--run <id>` prints output (the short ID from the list works), `-f` follows new runs, and `loop logs daemon` reads the supervisor log. The supervisor writes `~/.loop/logs/daemon.log` (1 MiB, one rotation).
 
 ## Background service
 
@@ -101,13 +101,13 @@ loop service restart         # start|stop|restart|install|uninstall also exist
 | `loop once <job>` / `loop run -once <job>` | Run now, write a result, return the child's exit status |
 | `loop run <job>` | Run one job's schedule in the foreground |
 | `loop schedule list` | List enabled schedules |
-| `loop schedule enable <job>` / `disable <job>` | Persist schedule enablement |
+| `loop enable <job>` / `loop disable <job>` | Turn a job's schedule on or off (same as `loop schedule enable`/`disable`) |
 | `loop daemon` | Supervise all enabled jobs in the foreground |
 | `loop service <action>` | `enable`/`install`, `disable`, `uninstall`, `status`, `start`, `stop`, `restart` |
 | `loop status [<job>] [--json]` | Validate every job file, show ownership, enablement, next due time, latest results; exit 1 on problems |
-| `loop ls` | List job definitions |
+| `loop ls [--json]` | List job definitions |
 | `loop next <job-or-schedule> [-n N] [--tz <timezone>]` | Preview upcoming fire times; marks UTC offset changes |
-| `loop logs <job> [-n N] [--failed] [--last] [--run <id>] [-f]` | Inspect history or output, or `loop logs daemon` |
+| `loop logs <job> [-n N] [--failed] [--last] [--run <run>] [-f]` | Inspect history or output, or `loop logs daemon` |
 | `loop env <job> [--show-values]` | Show shell, working directory, and effective environment |
 | `loop add <id> [--every|--cron|--name|--notify] -- <command...>` | Create a job |
 | `loop edit <job>` | Edit a validated private copy in `$VISUAL`/`$EDITOR` |

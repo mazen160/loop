@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 type command struct {
@@ -50,6 +51,12 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || helpFlag(args[0]) {
 		writeHelp(stdout, "")
 		return 0
+	}
+	switch args[0] {
+	case "enable", "disable": // shortcuts for loop schedule enable|disable
+		args = append([]string{"schedule"}, args...)
+	case "--version", "-v":
+		args = []string{"version"}
 	}
 	topic := args[0]
 	if topic == "help" {
@@ -159,6 +166,9 @@ func parseCommand(args []string) (command, error) {
 		}
 		action, targets = targets[0], targets[1:]
 	default:
+		if guess := suggestCommand(action); guess != "" {
+			return command{}, fmt.Errorf("unknown command %q. Did you mean %q?", action, guess)
+		}
 		return command{}, fmt.Errorf("unknown command %q", action)
 	}
 	if len(targets) != 1 || targets[0] == "" {
@@ -212,14 +222,22 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 	}
 	if cmd.action == "enable" || cmd.action == "disable" {
 		enable := cmd.action == "enable"
+		if enable && j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+			return 1, fmt.Errorf("%s has no schedule to enable; add every:, cron:, or on: with loop edit %s, or run it now with loop once %s", j.ID, j.ID, j.ID)
+		}
 		if err := a.files.setEnabled(j.ID, enable); err != nil {
 			return 1, err
 		}
-		state := "disabled"
-		if enable {
-			state = "enabled"
+		if !enable {
+			fmt.Fprintf(a.stdout, "%s schedule %s\n", j.ID, a.out.yellow("disabled"))
+			return 0, nil
 		}
-		fmt.Fprintf(a.stdout, "%s schedule %s\n", j.ID, state)
+		fmt.Fprintf(a.stdout, "%s schedule %s\n", j.ID, a.out.green("enabled"))
+		if _, running, err := a.daemonStatus(); err == nil && !running {
+			if runner, held, err := a.files.runner(j.ID); err == nil && !(held && runner.Active) {
+				fmt.Fprintf(a.stdout, "%s Start one with %s so it runs in the background.\n", a.out.yellow("No runner is active yet."), a.out.bold("loop service enable"))
+			}
+		}
 		return 0, nil
 	}
 
@@ -230,13 +248,20 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 	a.settings = settings
 	retention, zone := settings.outputRetention, settings.zone
 	once := cmd.action == "once"
+	if !once && j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+		return 1, fmt.Errorf("%s runs on demand only; run it now with loop once %s", j.ID, j.ID)
+	}
 	timing, err := j.timing(zone, once)
 	if err != nil {
 		return 1, fmt.Errorf("%s: %w", j.ID, err)
 	}
 	if once {
 		a.prune(j.ID)
-		return a.attempt(ctx, j, "once")
+		code, err := a.attempt(ctx, j, "once")
+		if err == nil && a.interactive {
+			a.summarizeOnce(j.ID)
+		}
+		return code, err
 	}
 	if enabled, err := a.files.enabled(j.ID); err != nil {
 		return 1, err
@@ -251,4 +276,60 @@ func (a application) report(err error) {
 		a.daemonLog.print(err.Error())
 	}
 	fmt.Fprintln(a.stderr, a.errOut.red("loop:"), err)
+}
+
+// summarizeOnce tells a person at a terminal how a loop once run ended and
+// where its output is kept. It writes to stderr so stdout stays the command's.
+func (a application) summarizeOnce(id string) {
+	records, err := a.files.history(id, 1, false, "")
+	if err != nil || len(records) == 0 {
+		return
+	}
+	r := records[0]
+	st := a.errOut
+	mark := st.green("✓ " + r.result())
+	if r.failed() {
+		mark = st.red(fmt.Sprintf("✗ %s (exit %d)", r.result(), r.ExitStatus))
+	}
+	fmt.Fprintf(a.stderr, "%s %s\n", mark, st.dim(fmt.Sprintf("in %s · recorded · loop logs %s --last", r.duration().Round(time.Millisecond), id)))
+}
+
+var commandNames = []string{"run", "once", "schedule", "enable", "disable", "daemon", "service", "status", "env", "logs", "next", "add", "edit", "rm", "ls", "import", "skill", "completion", "version", "help"}
+
+// suggestCommand returns the command closest to a mistyped one, if any is
+// within two edits.
+func suggestCommand(typed string) string {
+	best, bestDistance := "", 3
+	for _, name := range commandNames {
+		if d := editDistance(typed, name); d < bestDistance {
+			best, bestDistance = name, d
+		}
+	}
+	return best
+}
+
+func editDistance(a, b string) int {
+	// Optimal string alignment: insertions, deletions, substitutions, and
+	// swaps of two neighbors each count as one edit, so stauts finds status.
+	d := make([][]int, len(a)+1)
+	for i := range d {
+		d[i] = make([]int, len(b)+1)
+		d[i][0] = i
+	}
+	for j := range d[0] {
+		d[0][j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			d[i][j] = min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+cost)
+			if i > 1 && j > 1 && a[i-1] == b[j-2] && a[i-2] == b[j-1] {
+				d[i][j] = min(d[i][j], d[i-2][j-2]+1)
+			}
+		}
+	}
+	return d[len(a)][len(b)]
 }

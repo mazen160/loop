@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func TestImportCrontabRefusesSystemFormat(t *testing.T) {
 	if strings.Count(got, "manual review") != 2 || strings.Count(got, "looks like the user field of a system crontab") != 2 {
 		t.Fatalf("system lines were not caught:\n%s", got)
 	}
-	if !strings.Contains(got, "  0 0 * * *  @daily echo report") {
+	if !regexp.MustCompile(`echo-\w+ +0 0 \* \* \* +@daily echo report`).MatchString(got) {
 		t.Fatalf("user line was blocked:\n%s", got)
 	}
 

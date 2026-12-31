@@ -187,8 +187,11 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 		if len(args) == 1 && args[0] == "--ids" {
 			return 0, a.listJobs(true)
 		}
+		if len(args) == 1 && args[0] == "--json" {
+			return 0, a.listJobsJSON()
+		}
 		if len(args) != 0 {
-			return 2, fmt.Errorf("%w: ls takes no arguments", errUsage)
+			return 2, fmt.Errorf("%w: ls takes no arguments except --json", errUsage)
 		}
 		return 0, a.listJobs(false)
 	case "import":

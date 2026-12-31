@@ -64,15 +64,30 @@ func (item importedJob) timing() string {
 	return "manual"
 }
 
-func (a application) showImport(item importedJob) {
-	where := "-"
-	if item.line >= 0 {
-		where = fmt.Sprint(item.line + 1)
+// showImports prints a preview table: the source line, the job ID Loop would
+// create (or why it would not), its schedule, and the original command, with
+// any note under its row.
+func (a application) showImports(items []importedJob) {
+	if len(items) == 0 {
+		return
 	}
-	fmt.Fprintf(a.stdout, "%s  %s  %s  %s\n", where, item.result(), item.timing(), item.text)
-	if item.note != "" {
-		fmt.Fprintf(a.stdout, "    %s\n", item.note)
+	t := table{style: a.out}
+	t.header("LINE", "JOB", "SCHEDULE", "SOURCE")
+	for _, item := range items {
+		where := "-"
+		if item.line >= 0 {
+			where = fmt.Sprint(item.line + 1)
+		}
+		result := t.paint(item.result(), a.out.bold)
+		if item.blocked || item.keep {
+			result = t.paint(item.result(), a.out.yellow)
+		}
+		t.row(where, result, item.timing(), t.paint(item.text, a.out.dim))
+		if item.note != "" {
+			t.row("", "", "", t.paint("↳ "+item.note, a.out.yellow))
+		}
 	}
+	t.write(a.stdout)
 }
 
 // account is the user Loop runs jobs as.
@@ -375,13 +390,33 @@ func (a application) importCrontab(ctx context.Context, args []string) error {
 	lines := strings.Split(string(source), "\n")
 	account := a.account()
 	imports := importJobs(lines, cronParse{prefix: *prefix, account: account, isUser: knownUser(account)}, a.settings)
+	var shown []importedJob
+	eligible := 0
 	for _, item := range imports {
 		if *selected != "" && item.job.ID != *selected {
 			continue
 		}
-		a.showImport(item)
+		shown = append(shown, item)
+		if !item.blocked && !item.keep {
+			eligible++
+		}
 	}
+	if len(shown) == 0 {
+		switch {
+		case *selected != "":
+			return fmt.Errorf("no crontab entry imports as %s; run loop import crontab to see the IDs", *selected)
+		case *path != "":
+			fmt.Fprintf(a.stdout, "No cron entries found in %s.\n", *path)
+		default:
+			fmt.Fprintf(a.stdout, "No crontab entries found for %s. Nothing to import.\n", account)
+		}
+		return nil
+	}
+	a.showImports(shown)
 	if !*write && !*disable {
+		if eligible > 0 {
+			fmt.Fprintf(a.stdout, "\nPreview only; nothing was changed. Stage one job, disabled, with %s.\n", a.out.bold("loop import crontab --write --job <id>"))
+		}
 		return nil
 	}
 	lock, err := a.catalogLock()

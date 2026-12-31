@@ -3,12 +3,14 @@ package loop
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +19,23 @@ import (
 )
 
 func shellQuote(word string) string { return "'" + strings.ReplaceAll(word, "'", "'\"'\"'") + "'" }
+
+// shellWord quotes a word only when the shell would otherwise change it, so
+// loop add x -- echo hi stores run: echo hi.
+func shellWord(word string) string {
+	if word != "" && plainWord.MatchString(word) {
+		return word
+	}
+	return shellQuote(word)
+}
+
+// existsError reads as its message alone and still matches os.ErrExist.
+type existsError string
+
+func (e existsError) Error() string { return string(e) }
+func (e existsError) Unwrap() error { return os.ErrExist }
+
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./~-]+$`)
 
 func (a application) addJob(args []string) error {
 	index := slices.Index(args, "--")
@@ -41,13 +60,14 @@ func (a application) addJob(args []string) error {
 	words := slices.Clone(args[index+1:])
 	if len(words) > 1 {
 		for i, word := range words {
-			words[i] = shellQuote(word)
+			words[i] = shellWord(word)
 		}
 	}
 	name := *title
 	if name == "" {
 		name = id
 	}
+	*every = strings.TrimPrefix(strings.Join(strings.Fields(*every), " "), "every ")
 	j := job{ID: id, Name: name, Run: strings.Join(words, " "), Every: *every, Cron: *cron, Notify: *notify != "", NotifyCondition: *notify}
 	if err := j.validateFields(); err != nil {
 		return err
@@ -66,12 +86,15 @@ func (a application) addJob(args []string) error {
 	if err := a.createJob(j); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.stdout, a.jobPath(id))
+	fmt.Fprintf(a.stdout, "%s %s\n", a.out.green("Created"), a.jobPath(id))
 	if j.Every != "" || j.Cron != "" {
+		fmt.Fprintln(a.stdout)
 		if err := a.next(id, "", 3, time.Now()); err != nil {
 			return err
 		}
-		fmt.Fprintf(a.stdout, "Test it with loop once %s. Scheduled runs start after loop schedule enable %s.\n", id, id)
+		fmt.Fprintf(a.stdout, "\nNext: test it with %s, then turn on its schedule with %s.\n", a.out.bold("loop once "+id), a.out.bold("loop enable "+id))
+	} else {
+		fmt.Fprintf(a.stdout, "Next: run it with %s. To schedule it, add every: or cron: with %s.\n", a.out.bold("loop once "+id), a.out.bold("loop edit "+id))
 	}
 	return nil
 }
@@ -89,7 +112,7 @@ func (a application) createJob(j job) error {
 	}
 	for _, entry := range entries {
 		if entry.err == nil && entry.job.ID == j.ID {
-			return fmt.Errorf("job ID %s already exists in %s: %w", j.ID, entry.name, os.ErrExist)
+			return existsError(fmt.Sprintf("a job with ID %s already exists in %s; pick another ID or edit it with loop edit %s", j.ID, entry.name, j.ID))
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -111,7 +134,7 @@ func (a application) createJob(j job) error {
 	}
 	if err := os.Link(temp.Name(), path); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("job %s already exists: %w", j.ID, err)
+			return existsError(fmt.Sprintf("a job with ID %s already exists; pick another ID or edit it with loop edit %s", j.ID, j.ID))
 		}
 		return err
 	}
@@ -140,6 +163,10 @@ func (a application) editJob(ctx context.Context, target string) error {
 	}
 	if editor == "" {
 		editor = "vi"
+		if _, err := exec.LookPath("nano"); err == nil {
+			editor = "nano"
+		}
+		fmt.Fprintf(a.stderr, "Opening %s in %s. Set $EDITOR to use another editor.\n", j.source, editor)
 	}
 	temp, err := os.CreateTemp(dir, ".edit-*.yaml")
 	if err != nil {
@@ -312,4 +339,45 @@ func (a application) listJobs(idsOnly bool) error {
 		err = t.write(a.stdout)
 	}
 	return errors.Join(err, errors.Join(issues...))
+}
+
+// listJobsJSON writes every job file as a JSON array, including files that
+// fail to load, so scripts and agents see the same catalog as loop ls.
+func (a application) listJobsJSON() error {
+	entries, err := a.catalog()
+	if err != nil {
+		return err
+	}
+	type listed struct {
+		ID          string `json:"id,omitempty"`
+		Name        string `json:"name,omitempty"`
+		Schedule    string `json:"schedule,omitempty"`
+		Description string `json:"description,omitempty"`
+		Enabled     bool   `json:"enabled"`
+		File        string `json:"file"`
+		Error       string `json:"error,omitempty"`
+	}
+	out := make([]listed, 0, len(entries))
+	for _, entry := range entries {
+		item := listed{File: filepath.Join(a.root, "loops", entry.name)}
+		if entry.err != nil {
+			item.Error = entry.err.Error()
+			out = append(out, item)
+			continue
+		}
+		j := entry.job
+		item.ID, item.Name, item.Description = j.ID, j.Name, strings.Join(strings.Fields(j.Description), " ")
+		if s, err := j.timing(a.settings.zone, true); err != nil {
+			item.Error = err.Error()
+		} else {
+			item.Schedule = s.describe(j)
+		}
+		if item.Enabled, err = a.files.enabled(j.ID); err != nil {
+			item.Error = err.Error()
+		}
+		out = append(out, item)
+	}
+	encoder := json.NewEncoder(a.stdout)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(out)
 }

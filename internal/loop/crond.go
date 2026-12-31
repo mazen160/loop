@@ -332,19 +332,23 @@ func (a application) importCronD(args []string) error {
 			fmt.Fprintf(a.stdout, "skip %s\n", reason)
 		}
 		file := ""
+		var group []importedJob
 		for _, item := range items {
 			if *selected != "" && item.job.ID != *selected {
 				continue
 			}
 			if item.file != file {
+				a.showImports(group)
+				group = nil
 				file = item.file
-				fmt.Fprintf(a.stdout, "\n%s\n", file)
+				fmt.Fprintf(a.stdout, "\n%s\n", a.out.bold(file))
 			}
-			a.showImport(item)
+			group = append(group, item)
 			if !item.blocked {
 				eligible++
 			}
 		}
+		a.showImports(group)
 		imports = append(imports, items...)
 	}
 	if !*write {

@@ -12,8 +12,8 @@
 
   Schedules
     loop schedule list              List enabled schedules
-    loop schedule enable <target>   Resume scheduled runs
-    loop schedule disable <target>  Pause scheduled runs
+    loop enable <target>            Turn on a job's schedule
+    loop disable <target>           Pause a job's schedule
 
   Inspect
     loop ls                         List saved jobs

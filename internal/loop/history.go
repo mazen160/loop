@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -153,7 +154,7 @@ func (a application) logs(ctx context.Context, id string, count int, failed, las
 	if last || runID != "" {
 		var match runRecord
 		if err := a.files.recent(id, func(r runRecord) bool {
-			if runID == "" || r.id() == runID {
+			if runID == "" || r.id() == runID || shortRunID(r.id()) == runID {
 				match = r
 				return false
 			}
@@ -162,7 +163,13 @@ func (a application) logs(ctx context.Context, id string, count int, failed, las
 			return err
 		}
 		if match.JobID == "" {
-			return fmt.Errorf("no matching run for %s", id)
+			if runID != "" {
+				return fmt.Errorf("%s has no run %s; loop logs %s lists its runs", id, runID, id)
+			}
+			if _, err := loadJob(a.root, id); err != nil {
+				return err
+			}
+			return fmt.Errorf("%s has not run yet; run it now with loop once %s", id, id)
 		}
 		return a.printOutput(match)
 	}
@@ -170,11 +177,20 @@ func (a application) logs(ctx context.Context, id string, count int, failed, las
 	if err != nil {
 		return err
 	}
-	if len(records) == 0 {
-		fmt.Fprintln(a.stdout, "No matching runs.")
+	if len(records) == 0 && !follow {
+		if _, err := loadJob(a.root, id); err != nil {
+			return err
+		}
+		if failed {
+			fmt.Fprintf(a.stdout, "No failed runs for %s.\n", id)
+		} else {
+			fmt.Fprintf(a.stdout, "%s has not run yet. Run it now with %s.\n", id, a.out.bold("loop once "+id))
+		}
+		return nil
 	}
 	a.printHistory(records)
 	if !follow {
+		fmt.Fprintf(a.stdout, "\n%s\n", a.out.dim(fmt.Sprintf("Output: loop logs %s --last, or --run <run> for an earlier one.", id)))
 		return nil
 	}
 	marker := ""
@@ -213,13 +229,13 @@ func (a application) printHistory(records []runRecord) {
 		if r.Missed > 0 {
 			result = fmt.Sprintf("%s (%d)", result, r.Missed)
 		}
-		t.row(t.paint(r.id(), a.out.dim), r.StartedAt.Local().Format(time.RFC3339), r.Trigger, r.duration().Round(time.Millisecond), t.paint(result, a.out.result), r.ExitStatus)
+		t.row(t.paint(shortRunID(r.id()), a.out.dim), r.StartedAt.Local().Format(time.RFC3339), r.Trigger, r.duration().Round(time.Millisecond), t.paint(result, a.out.result), r.ExitStatus)
 	}
 	t.write(a.stdout)
 }
 
 func (a application) printOutput(r runRecord) error {
-	fmt.Fprintf(a.stdout, "%s  %s  exit %d\n", a.out.dim(r.id()), a.out.result(r.result()), r.ExitStatus)
+	fmt.Fprintf(a.stdout, "%s  %s  exit %d  %s\n", a.out.dim(shortRunID(r.id())), a.out.result(r.result()), r.ExitStatus, a.out.dim(r.StartedAt.Local().Format("Jan 02 15:04:05")+" · "+r.duration().Round(time.Millisecond).String()))
 	if r.Error != "" {
 		fmt.Fprintln(a.stdout, r.Error)
 	}
@@ -237,9 +253,22 @@ func (a application) printOutput(r runRecord) error {
 		if stream.truncated {
 			header += a.out.dim(" (truncated at 64 KiB)")
 		}
-		if _, err := fmt.Fprintf(a.stdout, "\n%s\n%s\n", header, stream.body); err != nil {
+		body := strings.TrimRight(stream.body, "\n")
+		if body == "" {
+			body = a.out.dim("(empty)")
+		}
+		if _, err := fmt.Fprintf(a.stdout, "\n%s\n%s\n", header, body); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// shortRunID is the random tail of a run ID, such as fal2ur, which is enough
+// to tell a job's runs apart. loop logs --run accepts either form.
+func shortRunID(id string) string {
+	if i := strings.LastIndexByte(id, '-'); i >= 0 && i < len(id)-1 {
+		return id[i+1:]
+	}
+	return id
 }

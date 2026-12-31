@@ -4,6 +4,30 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
+### Added
+- `loop enable` and `loop disable` as shortcuts for `loop schedule enable` and `loop schedule disable`.
+- `loop --version` and `loop -v`.
+- "Did you mean" suggestions for mistyped commands.
+- A summary line after `loop once` in a terminal, with the result, duration and where the output is kept.
+- `loop ls --json`.
+- Fuller help for every command, with flags and examples.
+- `loop logs --run` accepts the short run ID shown in the list.
+
+### Changed
+- `loop status` explains when enabled jobs can't run because no runner is active, and `loop enable` says so too.
+- `loop add -- echo hi` writes `run: echo hi` instead of quoting every word.
+- `loop add` and `loop edit` explain the next step. `loop edit` prefers nano over vi when no editor is set, and says which one it opens.
+- `loop enable`, `loop run` and `loop next` refuse on-demand jobs with a clear message instead of enabling nothing.
+- `every:` accepts an optional leading "every", as in `every 5 minutes`.
+- `loop import crontab` prints an aligned preview with a next step, and says so when there is nothing to import.
+- `loop logs` shows short run IDs, says when a job hasn't run yet, and marks empty output as `(empty)`.
+- `loop service status` prints a labeled list and says how to install the service.
+- `loop status --json` leaves out zero timestamps for a stopped daemon.
+- On-demand jobs show `-` in the STATE column instead of repeating "on demand".
+- Clearer messages for duplicate job IDs and for previewing jobs that run on events.
+
 ## [0.1.1] - 2026-12-31
 
 ### Added
@@ -22,6 +46,7 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 First release.
 
-[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/mazen160/loop/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mazen160/loop/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mazen160/loop/releases/tag/v0.1.0

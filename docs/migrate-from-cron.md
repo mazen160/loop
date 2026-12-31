@@ -11,7 +11,7 @@ loop import crontab                            # preview your crontab
 loop import crontab --write --job <id>         # stage one job, disabled
 loop once <id>                                 # verify it
 loop import crontab --write --disable-source --job <id>   # show the diff, confirm, back up, comment out the entry
-loop schedule enable <id>                      # let Loop take over
+loop enable <id>                               # let Loop take over
 loop import crontab --restore                  # undo the cutover (checks for intervening edits)
 ```
 

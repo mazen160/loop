@@ -38,7 +38,7 @@ func (s style) result(word string) string {
 		return s.red(word)
 	case "skipped", "missed", "starting", "disabled", "no":
 		return s.yellow(word)
-	case "-", "manual":
+	case "-", "on":
 		return s.dim(word)
 	}
 	return word

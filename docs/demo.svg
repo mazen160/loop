@@ -12,8 +12,9 @@
 <text x="24" y="182"><tspan fill="#e6edf3" font-weight="700">list-home</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;Every&#160;30&#160;mins&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#d29922">disabled</tspan><tspan fill="#e6edf3">&#160;&#160;Dec&#160;31&#160;11:58&#160;(46m&#160;ago)&#160;&#160;&#160;</tspan><tspan fill="#3fb950">ok</tspan><tspan fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</tspan><tspan fill="#7d8590">-</tspan></text>
 <text x="24" y="224"><tspan fill="#e6edf3">Checked&#160;3&#160;job&#160;files&#160;in&#160;~/.loop/loops:&#160;</tspan><tspan fill="#3fb950">all&#160;valid.</tspan></text>
 <text x="24" y="266"><tspan fill="#8b949e">$&#160;</tspan><tspan fill="#e6edf3">loop&#160;logs&#160;disk-check&#160;--last</tspan></text>
-<text x="24" y="287"><tspan fill="#7d8590">20261231T170000.004211Z-k3m9qa</tspan><tspan fill="#e6edf3">&#160;&#160;</tspan><tspan fill="#f85149">failed</tspan><tspan fill="#e6edf3">&#160;&#160;exit&#160;1</tspan></text>
+<text x="24" y="287"><tspan fill="#7d8590">k3m9qa</tspan><tspan fill="#e6edf3">&#160;&#160;</tspan><tspan fill="#f85149">failed</tspan><tspan fill="#e6edf3">&#160;&#160;exit&#160;1&#160;&#160;</tspan><tspan fill="#7d8590">Dec&#160;31&#160;09:00:00&#160;·&#160;1.204s</tspan></text>
 <text x="24" y="329"><tspan fill="#e6edf3" font-weight="700">stdout</tspan></text>
 <text x="24" y="371"><tspan fill="#e6edf3" font-weight="700">stderr</tspan></text>
 <text x="24" y="392"><tspan fill="#e6edf3">disk&#160;91%&#160;full&#160;on&#160;/</tspan></text>
+<text x="24" y="350"><tspan fill="#7d8590">(empty)</tspan></text>
 </g></svg>

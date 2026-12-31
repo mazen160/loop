@@ -299,6 +299,7 @@ var periodWords = map[string]time.Duration{
 // (hourly, daily, weekly, monthly). A month is 30 days.
 func parseDuration(value string) (time.Duration, error) {
 	value = strings.ToLower(strings.Join(strings.Fields(value), " "))
+	value = strings.TrimPrefix(value, "every ") // every: "every 5 mins" reads naturally too
 	if duration, err := time.ParseDuration(value); err == nil && duration > 0 {
 		return duration, nil
 	}
@@ -378,7 +379,7 @@ func (s timing) describe(j job) string {
 		}
 		return "On " + strings.Join(j.On, ", ")
 	}
-	every := strings.ToLower(strings.Join(strings.Fields(j.Every), " "))
+	every := strings.TrimPrefix(strings.ToLower(strings.Join(strings.Fields(j.Every), " ")), "every ")
 	if _, ok := periodWords[every]; ok {
 		return strings.ToUpper(every[:1]) + every[1:] // Hourly, Daily
 	}

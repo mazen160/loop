@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -104,7 +105,7 @@ func TestSchedulesStayOffUntilEnabled(t *testing.T) {
 	if _, out, _ := runCLI(t, "status", "list-home"); !strings.Contains(out, "disabled") {
 		t.Fatalf("status: %q", out)
 	}
-	if code, out, _ := runCLI(t, "add", "tick", "--every", "1 min", "--", "true"); code != 0 || !strings.Contains(out, "loop schedule enable tick") {
+	if code, out, _ := runCLI(t, "add", "tick", "--every", "1 min", "--", "true"); code != 0 || !strings.Contains(out, "loop enable tick") {
 		t.Fatalf("add hint: %d %q", code, out)
 	}
 	if code, _, _ := runCLI(t, "schedule", "enable", "list-home"); code != 0 {
@@ -203,7 +204,7 @@ func TestServiceEnableAndDisable(t *testing.T) {
 			if !loaded || !atLogin {
 				t.Fatalf("after enable: loaded %v, at login %v", loaded, atLogin)
 			}
-			if status := do("status"); !strings.Contains(status, "installed true   enabled true   loaded true") {
+			if status := do("status"); !regexp.MustCompile(`installed +yes\nenabled +yes\nloaded +yes\n`).MatchString(status) {
 				t.Fatalf("status after enable: %q", status)
 			}
 			do("disable")
@@ -213,7 +214,7 @@ func TestServiceEnableAndDisable(t *testing.T) {
 			if _, err := os.Stat(s.path); err != nil {
 				t.Fatalf("disable removed the service file: %v", err)
 			}
-			if status := do("status"); !strings.Contains(status, "installed true   enabled false   loaded false") {
+			if status := do("status"); !regexp.MustCompile(`installed +yes\nenabled +no\nloaded +no\n`).MatchString(status) {
 				t.Fatalf("status after disable: %q", status)
 			}
 			do("enable") // must clear the disable override before loading again

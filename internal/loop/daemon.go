@@ -87,11 +87,11 @@ func (a application) scanCatalog(cache map[string]cachedDefinition) ([]catalogEn
 }
 
 type daemonInfo struct {
-	PID       int               `json:"pid"`
-	Version   string            `json:"version"`
-	Started   time.Time         `json:"started"`
-	Heartbeat time.Time         `json:"heartbeat"`
-	Jobs      map[string]string `json:"jobs"`
+	PID       int               `json:"pid,omitzero"`
+	Version   string            `json:"version,omitzero"`
+	Started   time.Time         `json:"started,omitzero"`
+	Heartbeat time.Time         `json:"heartbeat,omitzero"`
+	Jobs      map[string]string `json:"jobs,omitempty"`
 	Problems  map[string]string `json:"problems,omitempty"`
 }
 

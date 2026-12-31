@@ -41,10 +41,10 @@ Prebuilt archives for macOS and Linux (amd64 and arm64) are on the [releases pag
 ## Quickstart
 
 ```sh
-loop add hello --every "1 min" -- 'echo hello'   # create a job (disabled)
+loop add hello --every "1 min" -- echo hello     # create a job (disabled)
 loop once hello                                  # test it now
 loop logs hello --last                           # read its stdout and stderr
-loop schedule enable hello                       # allow scheduled runs
+loop enable hello                                # turn on its schedule
 loop service enable                              # run enabled jobs in the background, at every login
 loop status                                      # check on everything
 ```

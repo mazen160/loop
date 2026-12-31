@@ -205,7 +205,27 @@ func (a application) service(ctx context.Context, s serviceManager, action strin
 				return err
 			}
 		}
-		fmt.Fprintf(a.stdout, "installed %t   enabled %t   loaded %t   PID %d   heartbeat %s\n%s\n", exists, atLogin, loaded, pid, heartbeat, s.path)
+		t := table{style: a.out}
+		yes := func(ok bool) cell {
+			if ok {
+				return t.paint("yes", a.out.green)
+			}
+			return t.paint("no", a.out.yellow)
+		}
+		process := t.paint("-", a.out.dim)
+		if pid != 0 {
+			process = t.paint(fmt.Sprint(pid), func(s string) string { return s })
+		}
+		t.row(t.paint("installed", a.out.dim), yes(exists))
+		t.row(t.paint("enabled", a.out.dim), yes(atLogin))
+		t.row(t.paint("loaded", a.out.dim), yes(loaded))
+		t.row(t.paint("PID", a.out.dim), process)
+		t.row(t.paint("heartbeat", a.out.dim), heartbeat)
+		t.row(t.paint("file", a.out.dim), s.path)
+		t.write(a.stdout)
+		if !exists {
+			fmt.Fprintf(a.stdout, "\nThe service is not installed. Run %s to run enabled jobs in the background at login.\n", a.out.bold("loop service enable"))
+		}
 		if exists && !bytes.Equal(body, []byte(s.unit())) {
 			fmt.Fprintln(a.stdout, "Service definition differs from this binary. Review it and run loop service install.")
 		}

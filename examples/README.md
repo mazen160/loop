@@ -9,7 +9,7 @@ Copy the file into `~/.loop/loops/`, edit the placeholders, and run it once befo
 ```sh
 bash -c 'cp examples/disk-space-alert.yaml ~/.loop/loops/'
 bash -c 'loop once disk-space-alert'
-bash -c 'loop schedule enable disk-space-alert'
+bash -c 'loop enable disk-space-alert'
 bash -c 'loop service enable'
 ```
 

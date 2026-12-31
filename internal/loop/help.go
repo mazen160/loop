@@ -52,7 +52,7 @@ func writeHelp(w io.Writer, topic string) bool {
   loop once list-home
   loop once list-home.yaml
 `)
-	case "schedule":
+	case "schedule", "enable", "disable":
 		fmt.Fprint(w, `loop schedule list
 loop schedule <enable|disable> <target>
 
@@ -61,9 +61,11 @@ loop schedule <enable|disable> <target>
   Enable allows the next scheduled run in an active foreground scheduler.
   Disable pauses future runs while the current command finishes.
 
+  loop enable and loop disable are shortcuts for the same commands.
+
   loop schedule list
-  loop schedule enable list-home
-  loop schedule disable list-home
+  loop enable list-home
+  loop disable list-home
 `)
 	default:
 		usage, ok := commandUsage[topic]
@@ -76,20 +78,148 @@ loop schedule <enable|disable> <target>
 }
 
 var commandUsage = map[string]string{
-	"daemon":     "loop daemon\n\nRun all enabled jobs in the foreground and reload changed definitions.",
-	"service":    "loop service <enable|disable|status>\nloop service <start|stop|restart|install|uninstall>\n\nManage the current user's launchd or systemd service, which runs every enabled job.\nenable    Install or update the service, start it, and start it at every login\ndisable   Stop the service and keep it from starting at login; the file stays\nstatus    Show whether it is installed, enabled, and running\ninstall is the same as enable. uninstall also removes the service file.",
-	"status":     "loop status [<job>] [--json]\n\nShow schedule state, runner health, and the latest result.",
-	"env":        "loop env <job> [--show-values]\n\nPrint the effective shell, working directory, and environment.",
-	"logs":       "loop logs <job> [-n N] [--failed] [-f]\nloop logs <job> --last\nloop logs <job> --run <run-id>\nloop logs daemon",
-	"next":       "loop next <job-or-schedule> [-n N] [--tz <timezone>]\n\nA raw schedule can be a quoted cron expression or an interval such as 'every 90 mins'.",
-	"add":        "loop add <id> [--every <duration> | --cron <expr>] [--name <name>] [--notify <condition>] -- <command> [args...]",
-	"edit":       "loop edit <job>\n\nValidate a private copy before replacing the job definition.",
-	"rm":         "loop rm <job> [--purge]\n\nUse --purge to also delete the job's run history.",
-	"ls":         "loop ls\n\nList the saved job definitions.",
-	"import":     "loop import crontab [--file <path>] [--prefix <prefix>] [--job <id>]\nloop import crontab --write [--disable-source]\nloop import crontab --restore\nloop import cron.d [<path>...] [--prefix <prefix>] [--job <id>] [--run-as-me] [--write]\n\nPreview by default. Disable the original entry before enabling its imported job.\n\ncron.d reads /etc/crontab, /etc/cron.d, /etc/cron.{hourly,daily,weekly,monthly}\nand /etc/anacrontab, or the files and folders you name, such as ~/.anacrontab.\nJobs that cron runs as another user, such as root, stay in cron unless you pass\n--run-as-me. Loop never edits files in /etc; it tells you what to comment out.",
-	"skill":      "loop skill install [--dir <skills-dir>] [--force]\nloop skill print\n\nInstall the loop-skill agent skill into ~/.claude/skills (Claude Code) and\n~/.agents/skills (Codex and other agents). Use --dir for one folder, such as a\nproject's .claude/skills. An identical copy is left alone; --force replaces a\nmodified one. Print writes the embedded SKILL.md to stdout unchanged.",
-	"completion": "loop completion <bash|zsh|fish>",
-	"version":    "loop version",
+	"daemon": `loop daemon
+
+  Run every enabled job in the foreground, reloading changed job files every
+  5 seconds. This is what the background service runs. Press Ctrl+C to stop.
+
+  loop daemon`,
+	"service": `loop service <enable|disable|status>
+loop service <start|stop|restart|install|uninstall>
+
+  Manage your user's launchd (macOS) or systemd (Linux) service, which runs
+  every enabled job in the background. No root needed.
+
+  enable     Install or update the service, start it, and start it at login
+  disable    Stop it and keep it from starting at login; the file stays
+  status     Show whether it is installed, enabled, and running
+  uninstall  Disable it and remove the service file
+  install is the same as enable.
+
+  loop service enable
+  loop service status`,
+	"status": `loop status [<job>] [--json]
+
+  Check every job file, whether a runner is active, and each job's last result
+  and next run. Exits 1 when something needs attention, so it works in scripts.
+  With a job, also shows its recent runs.
+
+  --json  Machine-readable output
+
+  loop status
+  loop status backup-notes`,
+	"env": `loop env <job> [--show-values]
+
+  Print the shell, working directory, and environment a job runs with. Values
+  whose names look secret (TOKEN, KEY, PASSWORD, ...) are hidden.
+
+  --show-values  Show hidden values too
+
+  loop env backup-notes`,
+	"logs": `loop logs <job> [-n N] [--failed] [-f]
+loop logs <job> --last
+loop logs <job> --run <run>
+loop logs daemon
+
+  List a job's recent runs, or print the output of one run.
+
+  -n N       How many runs to list (default 20)
+  --failed   List only failed runs
+  -f         Keep listing new runs as they finish
+  --last     Print the latest run's stdout and stderr
+  --run ID   Print one run's output; the short ID from the list works
+
+  loop logs backup-notes
+  loop logs backup-notes --last
+  loop logs daemon`,
+	"next": `loop next <job-or-schedule> [-n N] [--tz <timezone>]
+
+  Preview when a job, or any schedule you type, will run next.
+
+  -n N           How many runs to show (default 5)
+  --tz ZONE      Use an IANA timezone such as America/Vancouver
+
+  loop next backup-notes
+  loop next "every 90 mins"
+  loop next "0 9 * * 1-5" --tz Europe/London`,
+	"add": `loop add <id> [--every <interval> | --cron <expr>] [--name <name>] [--notify <when>] -- <command>
+
+  Create a job file in ~/.loop/loops/<id>.yaml. New jobs never run on a
+  schedule until you enable them. Quote a command that uses &&, pipes, or
+  redirects, or it will be split by your shell first.
+
+  --every     An interval: 30 mins, 2 hours, hourly, daily, 90s
+  --cron      A five-field cron expression, such as "0 9 * * 1-5"
+  --name      A display name (defaults to the ID)
+  --notify    Notify on failure, success, change, or always
+
+  loop add hello -- echo hello
+  loop add backup --every "1 hour" -- 'rsync -a ~/notes/ /Volumes/backup/notes/'
+  loop add report --cron "0 9 * * 1-5" --notify failure -- ./bin/report`,
+	"edit": `loop edit <job>
+
+  Open a job in $VISUAL or $EDITOR. Loop checks your changes before saving and
+  offers to reopen the editor if something is wrong, so a typo never breaks a
+  running job.
+
+  loop edit backup-notes`,
+	"rm": `loop rm <job> [--purge]
+
+  Remove a job file. Its run history stays unless you pass --purge. Asks first
+  when run in a terminal.
+
+  --purge  Also delete the job's run history
+
+  loop rm hello
+  loop rm hello --purge`,
+	"ls": `loop ls [--json]
+
+  List saved jobs with their schedules and descriptions.
+
+  --json  Machine-readable output, including whether each job is enabled
+
+  loop ls`,
+	"import": `loop import crontab [--file <path>] [--prefix <prefix>] [--job <id>]
+loop import crontab --write [--job <id>] [--disable-source]
+loop import crontab --restore
+loop import cron.d [<path>...] [--prefix <prefix>] [--job <id>] [--run-as-me] [--write]
+
+  Move cron jobs into Loop one at a time. Without --write it only previews.
+
+  --write           Stage the jobs as disabled Loop jobs
+  --job ID          Act on one job from the preview
+  --disable-source  Comment out the original crontab line (backed up first)
+  --restore         Undo the last --disable-source
+  --prefix P        Prefix the generated job IDs
+  --run-as-me       Import system jobs that cron runs as another user
+
+  cron.d reads /etc/crontab, /etc/cron.d, /etc/cron.{hourly,daily,weekly,monthly}
+  and /etc/anacrontab, or the files you name. Loop never edits files in /etc.
+
+  loop import crontab
+  loop import crontab --write --job backup-sh-2e2fdd6d
+  loop import crontab --write --disable-source --job backup-sh-2e2fdd6d`,
+	"skill": `loop skill install [--dir <skills-dir>] [--force]
+loop skill print
+
+  Install the loop-skill agent skill into ~/.claude/skills (Claude Code) and
+  ~/.agents/skills (Codex and other agents), so they can manage jobs for you.
+
+  --dir DIR  Install into one folder, such as a project's .claude/skills
+  --force    Replace a copy you modified
+  print      Write the skill's SKILL.md to stdout
+
+  loop skill install`,
+	"completion": `loop completion <bash|zsh|fish>
+
+  Print a shell completion script.
+
+  loop completion zsh > "${fpath[1]}/_loop"
+  loop completion bash > ~/.local/share/bash-completion/completions/loop
+  loop completion fish > ~/.config/fish/completions/loop.fish`,
+	"version": `loop version
+
+  Print the version and commit. loop --version and loop -v do the same.`,
 }
 
 const overview = `
@@ -99,8 +229,8 @@ const overview = `
 
   Schedules
     loop schedule list              List enabled schedules
-    loop schedule enable <target>   Resume scheduled runs
-    loop schedule disable <target>  Pause scheduled runs
+    loop enable <target>            Turn on a job's schedule
+    loop disable <target>           Pause a job's schedule
 
   Inspect
     loop ls                         List saved jobs
