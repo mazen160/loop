@@ -14,7 +14,7 @@ import (
 )
 
 func roadmapCommand(name string) bool {
-	return slices.Contains([]string{"daemon", "service", "status", "env", "logs", "next", "add", "edit", "rm", "ls", "import", "skill", "completion", "version"}, name)
+	return slices.Contains([]string{"daemon", "service", "status", "env", "logs", "next", "add", "edit", "rm", "ls", "import", "skill", "completion", "version", "upgrade", "man"}, name)
 }
 
 func commandFlags(name string) *flag.FlagSet {
@@ -207,6 +207,24 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 			return 2, err
 		}
 		return 0, a.completion(target)
+	case "upgrade":
+		flags := commandFlags(name)
+		check := flags.Bool("check", false, "only report whether an update is available")
+		force := flags.Bool("force", false, "reinstall the latest release")
+		targets, err := options(flags, args)
+		if err != nil {
+			return 2, err
+		}
+		if len(targets) != 0 {
+			return 2, fmt.Errorf("%w: upgrade takes no arguments", errUsage)
+		}
+		return 0, a.upgrade(*check, *force)
+	case "man":
+		if len(args) != 0 {
+			return 2, fmt.Errorf("%w: man takes no arguments", errUsage)
+		}
+		_, err := fmt.Fprint(a.stdout, manPage)
+		return 0, err
 	case "version":
 		if len(args) != 0 {
 			return 2, fmt.Errorf("%w: version takes no arguments", errUsage)

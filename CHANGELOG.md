@@ -4,6 +4,13 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+- Declarative `enabled: true|false` in job YAML as the source of truth; `loop enable`/`disable` edit the YAML in place, and the daemon picks up YAML edits on its reload scan.
+- `needs:` dependency chains with cycle and unknown-job detection in `loop status` and the daemon, plus automatic runs after dependencies succeed.
+- `scripts/install.sh` curl installer with SHA-256 verification against `SHA256SUMS`.
+- `loop upgrade [--check] [--force]` self-update with checksum verification of the release archive.
+- `loop man` command, generated `man/loop.1`, and shell completions packaged in deb, rpm and apk releases.
+
 ### Removed
 - The Homebrew cask from releases. Install with `go install` or a release archive for now.
 

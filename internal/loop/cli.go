@@ -18,22 +18,25 @@ type command struct {
 }
 
 type application struct {
-	home        string
-	root        string
-	files       files
-	stdout      io.Writer
-	stderr      io.Writer
-	out         style // paints stdout when it is a color terminal
-	errOut      style // paints stderr when it is a color terminal
-	interactive bool
-	supervising bool
-	daemonLog   *daemonLog
-	notify      func(context.Context, string, runRecord) error
-	settings    runtimeConfig
-	stdin       io.Reader
-	crontab     func(context.Context, []byte) ([]byte, error)
-	user        string // overrides the current user name in tests
-	etc         string // overrides /etc in tests
+	home         string
+	root         string
+	files        files
+	stdout       io.Writer
+	stderr       io.Writer
+	out          style // paints stdout when it is a color terminal
+	errOut       style // paints stderr when it is a color terminal
+	interactive  bool
+	supervising  bool
+	daemonLog    *daemonLog
+	onSuccess    func(string)
+	notify       func(context.Context, string, runRecord) error
+	settings     runtimeConfig
+	stdin        io.Reader
+	crontab      func(context.Context, []byte) ([]byte, error)
+	user         string // overrides the current user name in tests
+	etc          string // overrides /etc in tests
+	releaseAPI   string // overrides the latest-release URL in tests
+	updateTarget string // overrides the executable replaced by loop upgrade in tests
 }
 
 type lockedWriter struct {
@@ -103,7 +106,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	a := newApplication(home, stdout, stderr)
-	if topic != "version" && topic != "completion" && topic != "skill" {
+	if topic != "version" && topic != "completion" && topic != "skill" && topic != "upgrade" && topic != "man" {
 		if err := a.ensureSetup(); err != nil {
 			a.report(err)
 			return 1
@@ -222,10 +225,10 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 	}
 	if cmd.action == "enable" || cmd.action == "disable" {
 		enable := cmd.action == "enable"
-		if enable && j.Every == "" && j.Cron == "" && len(j.On) == 0 {
-			return 1, fmt.Errorf("%s has no schedule to enable; add every:, cron:, or on: with loop edit %s, or run it now with loop once %s", j.ID, j.ID, j.ID)
+		if enable && !j.hasTrigger() {
+			return 1, fmt.Errorf("%s has no schedule to enable; add every:, cron:, on:, or needs: with loop edit %s, or run it now with loop once %s", j.ID, j.ID, j.ID)
 		}
-		if err := a.files.setEnabled(j.ID, enable); err != nil {
+		if err := a.updateJobEnabled(cmd.target, enable); err != nil {
 			return 1, err
 		}
 		if !enable {
@@ -248,7 +251,7 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 	a.settings = settings
 	retention, zone := settings.outputRetention, settings.zone
 	once := cmd.action == "once"
-	if !once && j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+	if !once && !j.hasTrigger() {
 		return 1, fmt.Errorf("%s runs on demand only; run it now with loop once %s", j.ID, j.ID)
 	}
 	timing, err := j.timing(zone, once)
@@ -263,7 +266,7 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 		}
 		return code, err
 	}
-	if enabled, err := a.files.enabled(j.ID); err != nil {
+	if enabled, err := a.jobEnabled(j); err != nil {
 		return 1, err
 	} else if !enabled {
 		return 1, fmt.Errorf("%s is not enabled; run loop schedule enable %s first, or loop once %s to run it now", j.ID, j.ID, j.ID)
@@ -294,7 +297,7 @@ func (a application) summarizeOnce(id string) {
 	fmt.Fprintf(a.stderr, "%s %s\n", mark, st.dim(fmt.Sprintf("in %s · recorded · loop logs %s --last", r.duration().Round(time.Millisecond), id)))
 }
 
-var commandNames = []string{"run", "once", "schedule", "enable", "disable", "daemon", "service", "status", "env", "logs", "next", "add", "edit", "rm", "ls", "import", "skill", "completion", "version", "help"}
+var commandNames = []string{"run", "once", "schedule", "enable", "disable", "daemon", "service", "status", "env", "logs", "next", "add", "edit", "rm", "ls", "import", "skill", "completion", "version", "upgrade", "man", "help"}
 
 // suggestCommand returns the command closest to a mistyped one, if any is
 // within two edits.

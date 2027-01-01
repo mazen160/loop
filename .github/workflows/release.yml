@@ -18,6 +18,8 @@ jobs:
         with:
           go-version: stable
           check-latest: true
+      - name: Generate man page and completions
+        run: bash scripts/gen-assets.sh ./bin/loop
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser

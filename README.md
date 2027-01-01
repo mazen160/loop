@@ -34,10 +34,20 @@ Loop is the same idea with the blind spots removed:
 ## Install
 
 ```sh
-go install github.com/mazen160/loop/cmd/loop@latest  # Go 1.26+
+curl -fsSL https://raw.githubusercontent.com/mazen160/loop/main/scripts/install.sh | sh
 ```
 
-Prebuilt archives for macOS and Linux (amd64 and arm64) are on the [releases page](https://github.com/mazen160/loop/releases). To build from a checkout, run `go build -o bin/loop ./cmd/loop`.
+The installer downloads the release archive for your OS and architecture, verifies it against `SHA256SUMS`, and installs `loop` to `~/.local/bin` (or `/usr/local/bin` as root). Set `LOOP_VERSION`, `LOOP_INSTALL_DIR`, or `LOOP_RELEASES_URL` to override defaults.
+
+Other options:
+
+```sh
+go install github.com/mazen160/loop/cmd/loop@latest  # Go 1.26+
+loop upgrade --check                                # see if a newer release exists
+loop upgrade                                        # verify and replace the binary
+```
+
+Prebuilt archives for macOS and Linux (amd64 and arm64), plus deb, rpm and apk packages with a man page and shell completions, are on the [releases page](https://github.com/mazen160/loop/releases). To build from a checkout, run `go build -o bin/loop ./cmd/loop`; `loop man` prints the manual page source.
 
 ## Quickstart
 
@@ -70,9 +80,11 @@ timeout: 15 mins
 retries: 2
 catch-up: true           # run once after the laptop sleeps through a slot
 notify-condition: failure
+enabled: true           # or run: loop enable backup-notes
+needs: [mount-backup]   # run after these jobs succeed (cycle-checked)
 ```
 
-Only `id`, `name` and `run` are required. Edit files directly or with `loop edit <job>`, which validates before saving. `loop status` checks every file and points at the problem. The [reference](docs/reference.md#job-files) lists every field.
+Only `id`, `name` and `run` are required. `enabled` in the YAML is the source of truth once present; a running daemon picks up edits to it within seconds. `needs` chains jobs so a dependent runs after every listed job has succeeded since its own last run; cycles and unknown IDs are reported by `loop status`. Edit files directly or with `loop edit <job>`, which validates before saving. `loop status` checks every file and points at the problem. The [reference](docs/reference.md#job-files) lists every field.
 
 <img src="docs/images/laptop-slept.svg" alt="loop logs shows two runs missed during sleep, a catch-up run that failed, and a retry that succeeded" width="860">
 
@@ -80,7 +92,7 @@ Only `id`, `name` and `run` are required. Edit files directly or with `loop edit
 
 | | |
 | --- | --- |
-| **Schedules** | Plain intervals (`every: 30 mins`, `daily`), five-field `cron` with a timezone, and `login` / `wake` triggers. `loop next` previews upcoming runs. |
+| **Schedules** | Plain intervals (`every: 30 mins`, `daily`), five-field `cron` with a timezone, `login` / `wake` triggers, and `needs:` dependency chains with cycle detection. `loop next` previews upcoming runs. |
 | **Reliable runs** | Timeouts that kill the whole process group, retries with backoff, catch-up after sleep, and one run at a time per job. |
 | **History** | A JSONL record per run with result, exit status, duration and up to 64 KiB of stdout and stderr. `loop logs -f` follows live. |
 | **Predictable environment** | A fixed, inspectable environment instead of your shell profile. `loop env <job>` shows exactly what a job gets, with secrets redacted. |

@@ -93,6 +93,15 @@ func (f files) enabled(id string) (bool, error) {
 	return state.enabled(), err
 }
 
+// jobEnabled makes the YAML enabled field authoritative when it is present.
+// Jobs without the field keep using the state file.
+func (a application) jobEnabled(j job) (bool, error) {
+	if j.Enabled != nil {
+		return *j.Enabled, nil
+	}
+	return a.files.enabled(j.ID)
+}
+
 func readJSON(path string, dst any) error {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
@@ -108,6 +117,8 @@ func readJSON(path string, dst any) error {
 	}
 	return nil
 }
+
+func boolPtr(value bool) *bool { return &value }
 
 func writeJSON(path string, value any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

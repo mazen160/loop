@@ -8,7 +8,7 @@ func (a application) completion(shell string) error {
 	case "bash":
 		script = `_loop_complete() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
-  local words="run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version help"
+  local words="run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version upgrade man help"
   case "${COMP_WORDS[1]}" in
     schedule) words="list enable disable"; if (( COMP_CWORD > 2 )); then words="$(loop ls --ids)"; fi ;;
     service) words="enable disable status start stop restart install uninstall" ;;
@@ -26,7 +26,7 @@ complete -F _loop_complete loop
 _loop() {
   local -a choices
   if (( CURRENT == 2 )); then
-    choices=(run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version help)
+    choices=(run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version upgrade man help)
   else
     case "$words[2]" in
       schedule) if (( CURRENT == 3 )); then choices=(list enable disable); else choices=("${(@f)$(loop ls --ids)}"); fi ;;
@@ -43,7 +43,7 @@ compdef _loop loop
 `
 	case "fish":
 		script = `complete -c loop -f
-complete -c loop -n '__fish_use_subcommand' -a 'run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version help'
+complete -c loop -n '__fish_use_subcommand' -a 'run once schedule enable disable daemon service status env logs next add edit rm ls import skill completion version upgrade man help'
 complete -c loop -n '__fish_seen_subcommand_from run once status env logs next edit rm enable disable' -a '(loop ls --ids)'
 complete -c loop -n '__fish_seen_subcommand_from schedule; and not __fish_seen_subcommand_from list enable disable' -a 'list enable disable'
 complete -c loop -n '__fish_seen_subcommand_from service' -a 'enable disable status start stop restart install uninstall'

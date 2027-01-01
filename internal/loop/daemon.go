@@ -184,6 +184,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 
 	login := a.newLogin(ctx)
 	cache := make(map[string]cachedDefinition)
+	completed := make(chan string, 64)
 	// Workers for a job held elsewhere retry on every scan. Log the hand-off
 	// once, and again only after the daemon has owned the job in between.
 	var busyMu sync.Mutex
@@ -199,6 +200,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 		if err != nil {
 			return err
 		}
+		deps := dependencyErrors(entries)
 		seen, usedIDs := make(map[string]bool), make(map[string]string)
 		for key, w := range workers {
 			select {
@@ -215,7 +217,12 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 				a.keepPrevious(w, wake)
 				continue
 			}
-			if j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+			if depErr := deps[name]; depErr != "" {
+				seen[name], problems[name] = true, depErr
+				a.keepPrevious(w, wake)
+				continue
+			}
+			if !j.hasTrigger() {
 				continue
 			}
 			seen[name] = true
@@ -233,7 +240,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 				a.keepPrevious(w, wake)
 				continue
 			}
-			enabled, err := a.files.enabled(j.ID)
+			enabled, err := a.jobEnabled(j)
 			if err != nil {
 				problems[name] = err.Error()
 				if w != nil {
@@ -258,15 +265,24 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 				}
 				continue
 			}
-			w = &worker{job: j, settings: current, stop: make(chan struct{}), events: make(chan string, 2), done: make(chan struct{})}
+			w = &worker{job: j, settings: current, stop: make(chan struct{}), events: make(chan string, 8), done: make(chan struct{})}
 			workers[name] = w
 			child := a
 			child.settings, child.interactive = current, false
+			child.onSuccess = func(id string) {
+				select {
+				case completed <- id:
+				case <-ctx.Done():
+				}
+			}
 			if login && slices.Contains(j.On, "login") {
 				w.event("login")
 			}
 			if wake {
 				w.event("wake")
+			}
+			if len(j.Needs) > 0 {
+				w.event("needs")
 			}
 			go func() {
 				defer close(w.done)
@@ -322,6 +338,12 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case id := <-completed:
+			for _, w := range workers {
+				if slices.Contains(w.job.Needs, id) {
+					w.event("needs")
+				}
+			}
 		case <-tick.C:
 			wall := time.Now().Round(0)
 			wake := wall.Sub(last) > poll+30*time.Second
@@ -375,7 +397,7 @@ func (a application) keepPrevious(w *worker, wake bool) {
 	if w == nil {
 		return
 	}
-	if enabled, err := a.files.enabled(w.job.ID); err != nil || !enabled {
+	if enabled, err := a.jobEnabled(w.job); err != nil || !enabled {
 		w.retire()
 	} else if wake {
 		w.event("wake")

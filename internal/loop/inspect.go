@@ -45,6 +45,7 @@ func (a application) status(target string, jsonOutput bool) (int, error) {
 	if err != nil {
 		return 1, err
 	}
+	deps := dependencyErrors(entries)
 	// Two files that declare one ID would share logs, locks, and state.
 	definedIn := make(map[string][]string)
 	for _, entry := range entries {
@@ -78,6 +79,8 @@ func (a application) status(target string, jsonOutput bool) (int, error) {
 		}
 		if entry.err != nil {
 			row.State, row.Error = "invalid", entry.err.Error()
+		} else if depErr := deps[entry.name]; depErr != "" {
+			row.State, row.Error = "invalid", depErr
 		} else if err := a.inspectJob(j, &row, target != ""); err != nil {
 			row.State, row.Error = "invalid", err.Error()
 		} else if err := a.checkRunnable(j, entry.name, definedIn[j.ID]); err != nil {
@@ -245,7 +248,7 @@ func (a application) inspectJob(j job, row *jobStatus, verbose bool) error {
 	}
 	row.Timezone = spec.timezone.String()
 	row.Schedule = spec.describe(j)
-	row.Enabled, err = a.files.enabled(j.ID)
+	row.Enabled, err = a.jobEnabled(j)
 	if err != nil {
 		return err
 	}
@@ -266,7 +269,7 @@ func (a application) inspectJob(j job, row *jobStatus, verbose bool) error {
 	switch {
 	case busy:
 		row.State = "running"
-	case j.Every == "" && j.Cron == "" && len(j.On) == 0:
+	case !j.hasTrigger():
 		row.State = "on demand" // no schedule, so enablement does not apply
 	case !row.Enabled:
 		row.State = "disabled"
@@ -305,7 +308,7 @@ func (a application) next(target, timezone string, count int, now time.Time) err
 	if timezone != "" {
 		j.Timezone = timezone
 	}
-	if j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+	if !j.hasTrigger() {
 		return fmt.Errorf("%s runs on demand only, so it has no schedule to preview; add every: or cron: with loop edit %s", j.ID, j.ID)
 	}
 	spec, err := j.timing(a.settings.zone, false)
@@ -313,7 +316,10 @@ func (a application) next(target, timezone string, count int, now time.Time) err
 		return err
 	}
 	if spec.interval == 0 && spec.cron == nil {
-		return fmt.Errorf("%s runs on events (%s), so it has no predictable run time", j.ID, strings.Join(j.On, ", "))
+		if len(j.On) > 0 {
+			return fmt.Errorf("%s runs on events (%s), so it has no predictable run time", j.ID, strings.Join(j.On, ", "))
+		}
+		return fmt.Errorf("%s runs after dependencies (%s), so it has no predictable run time", j.ID, strings.Join(j.Needs, ", "))
 	}
 	next := spec.first(now)
 	if spec.interval > 0 {

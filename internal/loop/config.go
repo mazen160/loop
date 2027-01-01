@@ -43,6 +43,8 @@ type job struct {
 	NotifyCommand       string            `yaml:"notify-command,omitempty"`
 	NotifyWebhook       string            `yaml:"notify-webhook,omitempty"`
 	NotifyIncludeOutput bool              `yaml:"notify-include-output,omitempty"`
+	Enabled             *bool             `yaml:"enabled,omitempty"`
+	Needs               []string          `yaml:"needs,omitempty"`
 }
 
 type config struct {
@@ -228,6 +230,19 @@ func (j *job) validateFields() error {
 			return fmt.Errorf("unknown event %q (use login or wake)", event)
 		}
 	}
+	seenNeeds := map[string]bool{}
+	for _, need := range j.Needs {
+		if !jobID.MatchString(need) {
+			return fmt.Errorf("needs: %q is not a valid job ID", need)
+		}
+		if need == j.ID {
+			return errors.New("needs cannot include the job itself")
+		}
+		if seenNeeds[need] {
+			return fmt.Errorf("needs lists %q twice", need)
+		}
+		seenNeeds[need] = true
+	}
 	if j.NotifyWebhook != "" {
 		u, err := url.Parse(j.NotifyWebhook)
 		if err != nil || u == nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -339,6 +354,11 @@ type timing struct {
 	timezone *time.Location
 }
 
+// hasTrigger reports whether the job runs on a schedule, event, or dependency.
+func (j job) hasTrigger() bool {
+	return j.Every != "" || j.Cron != "" || len(j.On) > 0 || len(j.Needs) > 0
+}
+
 func (j job) timing(fallback *time.Location, once bool) (timing, error) {
 	loc, err := loadTimezone(j.Timezone, fallback)
 	if err != nil {
@@ -362,7 +382,7 @@ func (j job) timing(fallback *time.Location, once bool) (timing, error) {
 			return timing{}, fmt.Errorf("cron: %w", err)
 		}
 		return timing{cron: spec, timezone: loc}, nil
-	case once || len(j.On) != 0:
+	case once || len(j.On) != 0 || len(j.Needs) != 0:
 		return timing{timezone: loc}, nil
 	default:
 		return timing{}, errors.New("a scheduled run requires either every or cron")
@@ -374,10 +394,18 @@ func (s timing) describe(j job) string {
 		return fmt.Sprintf("Cron %s (%s)", strings.Join(strings.Fields(j.Cron), " "), s.timezone)
 	}
 	if s.interval == 0 {
-		if len(j.On) == 0 {
+		var parts []string
+		if len(j.On) != 0 {
+			parts = append(parts, "on "+strings.Join(j.On, ", "))
+		}
+		if len(j.Needs) != 0 {
+			parts = append(parts, "after "+strings.Join(j.Needs, ", "))
+		}
+		if len(parts) == 0 {
 			return "On demand"
 		}
-		return "On " + strings.Join(j.On, ", ")
+		desc := strings.Join(parts, ", ")
+		return strings.ToUpper(desc[:1]) + desc[1:]
 	}
 	every := strings.TrimPrefix(strings.ToLower(strings.Join(strings.Fields(j.Every), " ")), "every ")
 	if _, ok := periodWords[every]; ok {

@@ -54,6 +54,8 @@ retries: 2
 retry-delay: 1 min
 catch-up: true              # run once after missed occurrences
 on: [login, wake]           # optional event triggers
+enabled: true               # declarative schedule state; daemon picks up edits
+needs: [fetch-data]         # optional job IDs that must succeed first
 notify: true
 notify-condition: change
 ```

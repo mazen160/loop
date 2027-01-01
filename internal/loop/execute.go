@@ -283,18 +283,25 @@ func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord,
 	if err != nil {
 		return false, err
 	}
-	if ctx.Err() != nil || scheduled && !state.enabled() {
-		return false, nil
-	}
-	if scheduled && source != "" {
+	enabled := state.enabled()
+	if source != "" {
 		f, err := os.OpenInRoot(a.root, filepath.Join("loops", source))
 		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
-		}
-		if err != nil {
+			if scheduled {
+				return false, nil
+			}
+		} else if err != nil {
 			return false, err
+		} else {
+			f.Close()
+			var current job
+			if readYAML(a.root, filepath.Join("loops", source), &current) == nil && current.Enabled != nil {
+				enabled = *current.Enabled
+			}
 		}
-		f.Close()
+	}
+	if ctx.Err() != nil || scheduled && !enabled {
+		return false, nil
 	}
 	state.Pending = &record
 	if err := writeJSON(a.files.statePath(record.JobID), state); err != nil {

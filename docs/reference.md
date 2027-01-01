@@ -35,6 +35,8 @@ notify-condition: failure
 notify-command: 'printf "%s\n" "$LOOP_RESULT"'
 notify-webhook: https://example.com/hook
 notify-include-output: false
+enabled: true              # declarative schedule state; falls back to state file if omitted
+needs: [backup-notes]      # run after these jobs succeed; cycles are errors
 ```
 
 - `id`, `name`, and `run` are required. Unknown keys, invalid IDs, and files whose `id` does not match the filename are rejected. Hidden files are ignored (`loop edit` keeps its copy there).
@@ -44,6 +46,8 @@ notify-include-output: false
   - `on` lists `login` and `wake` events. `wake` fires after a detected sleep gap. `login` runs once per login, falling back to once per boot.
   - `timezone` is an IANA name such as `America/Vancouver`; used for cron. Otherwise `config.yaml`, then the machine timezone.
 - **Execution.** `workdir` (default `$HOME`), `shell` (default `/bin/bash`), `login-shell: true` to run it as a login shell, and `env` for extra variables. `~` and `$HOME` expand in `workdir`, `shell`, and `env` values. `timeout` sends SIGTERM to the process group, waits, then SIGKILL, recording exit status 124. `retries` retries failed or timed attempts (not interrupts) with a delay that doubles each attempt, capped at one hour or `retry-delay`. Each attempt is recorded; notifications fire once on the final result.
+- **Enablement.** `enabled: true|false` in the YAML is authoritative when present. `loop enable` / `loop disable` update that field in place (preserving the rest of the file) and mirror it into `~/.loop/state/`. A running daemon rescans job files every 5 seconds, so direct YAML edits — including `enabled` — are picked up without a restart. Jobs without the field keep using the state file.
+- **Dependencies.** `needs` lists job IDs that must finish successfully before this job runs. A job with `needs` runs automatically after every dependency has a successful latest run that finished since this job last started; it may also have its own `every`/`cron` schedule. Unknown IDs and cycles are reported by `loop status` and skipped by the daemon.
 - **Missed runs.** Missed occurrences are recorded as `missed`. `catch-up: true` runs at most once after a gap. An attempt interrupted by a crash is recorded as `unknown` and never replayed.
 - **Notifications.** `notify: true` shows a desktop notification on macOS; Linux ignores it, so use `notify-command` (for example with `notify-send`). `notify-condition` is `failure` (default), `success`, `change`, or `always`. `notify-command` runs your shell command with `LOOP_JOB_ID`, `LOOP_RESULT`, `LOOP_EXIT_STATUS`, `LOOP_RUN_ID`, and `LOOP_DURATION_MS` (10 second limit). `notify-webhook` POSTs JSON metadata; set `notify-include-output: true` to include stdout and stderr. Notification failures go to stderr and the daemon log and never change the run's status.
 
@@ -101,7 +105,7 @@ loop service restart         # start|stop|restart|install|uninstall also exist
 | `loop once <job>` / `loop run -once <job>` | Run now, write a result, return the child's exit status |
 | `loop run <job>` | Run one job's schedule in the foreground |
 | `loop schedule list` | List enabled schedules |
-| `loop enable <job>` / `loop disable <job>` | Turn a job's schedule on or off (same as `loop schedule enable`/`disable`) |
+| `loop enable <job>` / `loop disable <job>` | Turn a job's schedule on or off by writing `enabled: true|false` to its YAML (same as `loop schedule enable`/`disable`) |
 | `loop daemon` | Supervise all enabled jobs in the foreground |
 | `loop service <action>` | `enable`/`install`, `disable`, `uninstall`, `status`, `start`, `stop`, `restart` |
 | `loop status [<job>] [--json]` | Validate every job file, show ownership, enablement, next due time, latest results; exit 1 on problems |
@@ -115,6 +119,8 @@ loop service restart         # start|stop|restart|install|uninstall also exist
 | `loop import crontab` / `loop import cron.d` | Preview and stage cron migrations |
 | `loop skill install [--dir <dir>] [--force]` / `print` | Install the agent skill into `~/.claude/skills` and `~/.agents/skills` |
 | `loop completion <bash|zsh|fish>` | Print shell completion |
+| `loop upgrade [--check] [--force]` | Download the latest release, verify its SHA-256 against `SHA256SUMS`, and replace the running binary |
+| `loop man` | Print the loop(1) manual page roff source |
 | `loop version` | Print version and commit |
 
 A target is a job ID (`list-home`), a YAML filename (`list-home.yaml`), or an absolute path to a YAML file in `~/.loop/loops/`. `loop help <command>` shows details. Two files may not declare the same ID.

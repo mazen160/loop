@@ -24,6 +24,36 @@ archives:
       - LICENSE
       - examples/*
       - docs/*.md
+      - man/*
+      - completions/*
+
+nfpms:
+  - id: loop
+    package_name: loop
+    builds: [loop]
+    vendor: Mazin Ahmed
+    homepage: https://github.com/mazen160/loop
+    maintainer: Mazin Ahmed <mazin@mazinahmed.net>
+    description: YAML scheduled jobs for macOS and Linux without crontab
+    license: MIT
+    formats: [deb, rpm, apk]
+    contents:
+      - src: man/loop.1
+        dst: /usr/share/man/man1/loop.1
+        file_info:
+          mode: 0644
+      - src: completions/loop.bash
+        dst: /usr/share/bash-completion/completions/loop
+        file_info:
+          mode: 0644
+      - src: completions/_loop
+        dst: /usr/share/zsh/vendor-completions/_loop
+        file_info:
+          mode: 0644
+      - src: completions/loop.fish
+        dst: /usr/share/fish/vendor_completions.d/loop.fish
+        file_info:
+          mode: 0644
 
 checksum:
   name_template: SHA256SUMS

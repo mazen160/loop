@@ -29,10 +29,10 @@ func (a application) listSchedules() error {
 			problems = append(problems, fmt.Errorf("%s: %w", name, entry.err))
 			continue
 		}
-		if j.Every == "" && j.Cron == "" && len(j.On) == 0 {
+		if !j.hasTrigger() {
 			continue
 		}
-		enabled, err := a.files.enabled(j.ID)
+		enabled, err := a.jobEnabled(j)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", name, err))
 			continue

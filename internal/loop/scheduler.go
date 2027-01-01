@@ -103,7 +103,11 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 		now := time.Now()
 		if state.Schedule == signature && !state.LastScheduledAt.IsZero() {
 			runner.Next = spec.next(state.LastScheduledAt, now)
-			if state.enabled() {
+			enabled, enabledErr := a.jobEnabled(j)
+			if enabledErr != nil {
+				return enabledErr
+			}
+			if enabled {
 				ran, err := a.handleGap(ctx, j, spec, signature, state.LastScheduledAt, now, "missed")
 				if err != nil {
 					a.report(err)
@@ -130,6 +134,9 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 			a.report(err)
 		} else if code != 0 && ctx.Err() == nil {
 			a.report(fmt.Errorf("%s exited with status %d", j.ID, code))
+		}
+		if code == 0 && err == nil && ctx.Err() == nil && a.onSuccess != nil {
+			a.onSuccess(j.ID)
 		}
 	}
 
@@ -161,7 +168,11 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 			if event == "wake" && periodic && runner.Next.Round(0).Before(now.Round(0)) {
 				runner.Next = a.resumeAfterGap(ctx, j, spec, signature, runner.Next, now)
 			}
-			if slices.Contains(j.On, event) {
+			if event == "needs" {
+				if a.needsReady(j) {
+					attempt("needs")
+				}
+			} else if slices.Contains(j.On, event) {
 				attempt(event)
 			}
 		case <-clock:
@@ -178,10 +189,17 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 					runner.Next = a.resumeAfterGap(ctx, j, spec, signature, due, now)
 					break
 				}
-				if _, err := a.recordCursor(j.ID, signature, due); err != nil {
+				if err := a.recordCursor(j.ID, signature, due); err != nil {
 					a.report(err)
 				} else {
-					attempt("schedule")
+					if a.needsReady(j) {
+						attempt("schedule")
+					} else {
+						now := time.Now().UTC()
+						if err := a.files.append(runRecord{JobID: j.ID, RunID: newRunID(now), Trigger: "schedule", Result: "skipped", Error: "needs not satisfied", StartedAt: now, FinishedAt: now}); err != nil {
+							a.report(err)
+						}
+					}
 					if ctx.Err() == nil {
 						if _, err := a.handleGap(ctx, j, spec, signature, due, time.Now(), "skipped"); err != nil {
 							a.report(err)
@@ -219,14 +237,11 @@ func (a application) resumeAfterGap(ctx context.Context, j job, spec timing, sig
 	return spec.next(previous, time.Now())
 }
 
-func (a application) recordCursor(id, signature string, at time.Time) (bool, error) {
-	enabled := false
-	err := a.files.updateState(id, func(state *jobState) error {
-		enabled = state.enabled()
+func (a application) recordCursor(id, signature string, at time.Time) error {
+	return a.files.updateState(id, func(state *jobState) error {
 		state.LastScheduledAt, state.Schedule = at.UTC(), signature
 		return nil
 	})
-	return enabled, err
 }
 
 func missedOccurrences(spec timing, after, before time.Time) (int, time.Time, time.Time) {
@@ -264,8 +279,10 @@ func (a application) handleGap(ctx context.Context, j job, spec timing, signatur
 	if count == 0 {
 		return false, nil
 	}
-	enabled, err := a.recordCursor(j.ID, signature, last)
-	if err != nil || !enabled {
+	if err := a.recordCursor(j.ID, signature, last); err != nil {
+		return false, err
+	}
+	if enabled, err := a.jobEnabled(j); err != nil || !enabled {
 		return false, err
 	}
 	now := time.Now().UTC()

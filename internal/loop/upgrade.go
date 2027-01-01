@@ -1,0 +1,252 @@
+package loop
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const defaultReleaseAPI = "https://api.github.com/repos/mazen160/loop/releases/latest"
+
+type releaseAsset struct {
+	Name string `json:"name"`
+	URL  string `json:"browser_download_url"`
+}
+
+type releaseInfo struct {
+	TagName string         `json:"tag_name"`
+	HTMLURL string         `json:"html_url"`
+	Assets  []releaseAsset `json:"assets"`
+}
+
+func (r releaseInfo) asset(name string) (releaseAsset, bool) {
+	for _, a := range r.Assets {
+		if a.Name == name {
+			return a, true
+		}
+	}
+	return releaseAsset{}, false
+}
+
+func compareVersions(current, latest string) int {
+	parse := func(v string) ([]int, string) {
+		v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+		pre := ""
+		if base, suffix, ok := strings.Cut(v, "-"); ok {
+			v, pre = base, suffix
+		}
+		parts := strings.Split(v, ".")
+		nums := make([]int, len(parts))
+		for i, p := range parts {
+			n, _ := strconv.Atoi(p)
+			nums[i] = n
+		}
+		return nums, pre
+	}
+	a, aPre := parse(current)
+	b, bPre := parse(latest)
+	for i := 0; i < max(len(a), len(b)); i++ {
+		av, bv := 0, 0
+		if i < len(a) {
+			av = a[i]
+		}
+		if i < len(b) {
+			bv = b[i]
+		}
+		if av != bv {
+			if av < bv {
+				return -1
+			}
+			return 1
+		}
+	}
+	if aPre == bPre {
+		return 0
+	}
+	if aPre == "" {
+		return 1
+	}
+	if bPre == "" {
+		return -1
+	}
+	return strings.Compare(aPre, bPre)
+}
+
+func fetchBytes(url string, limit int64) ([]byte, error) {
+	client := &http.Client{Timeout: 60 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "loop/"+version)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("GET %s: response is larger than %d bytes", url, limit)
+	}
+	return body, nil
+}
+
+func (a application) upgrade(check, force bool) error {
+	api := a.releaseAPI
+	if api == "" {
+		api = defaultReleaseAPI
+	}
+	body, err := fetchBytes(api, 2<<20)
+	if err != nil {
+		return fmt.Errorf("check latest release: %w", err)
+	}
+	var release releaseInfo
+	if err := json.Unmarshal(body, &release); err != nil {
+		return fmt.Errorf("read latest release: %w", err)
+	}
+	if release.TagName == "" {
+		return errors.New("latest release has no tag")
+	}
+	latest := strings.TrimPrefix(release.TagName, "v")
+	current := strings.TrimPrefix(version, "v")
+	newer := compareVersions(current, release.TagName) < 0
+	if check {
+		switch {
+		case version == "dev":
+			fmt.Fprintf(a.stdout, "Current build is dev; latest release is %s (%s)\n", release.TagName, release.HTMLURL)
+		case newer:
+			fmt.Fprintf(a.stdout, "Update available: %s -> %s (%s)\n", version, release.TagName, release.HTMLURL)
+		default:
+			fmt.Fprintf(a.stdout, "Up to date: %s\n", version)
+		}
+		return nil
+	}
+	if version == "dev" && !force {
+		return fmt.Errorf("this is a development build; run loop upgrade --force to replace it with %s", release.TagName)
+	}
+	if version != "dev" && !newer && !force {
+		fmt.Fprintf(a.stdout, "Already up to date: %s\n", version)
+		return nil
+	}
+	archiveName := fmt.Sprintf("loop_%s_%s_%s.tar.gz", latest, runtime.GOOS, runtime.GOARCH)
+	archive, ok := release.asset(archiveName)
+	if !ok {
+		return fmt.Errorf("release %s has no asset %s for %s/%s", release.TagName, archiveName, runtime.GOOS, runtime.GOARCH)
+	}
+	sums, ok := release.asset("SHA256SUMS")
+	if !ok {
+		return fmt.Errorf("release %s has no SHA256SUMS; refusing an unverified upgrade", release.TagName)
+	}
+	sumBody, err := fetchBytes(sums.URL, 1<<20)
+	if err != nil {
+		return fmt.Errorf("download checksums: %w", err)
+	}
+	expected := ""
+	for _, line := range strings.Split(string(sumBody), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == archiveName {
+			expected = strings.ToLower(fields[0])
+			break
+		}
+	}
+	if expected == "" {
+		return fmt.Errorf("SHA256SUMS has no entry for %s", archiveName)
+	}
+	archiveBody, err := fetchBytes(archive.URL, 200<<20)
+	if err != nil {
+		return fmt.Errorf("download %s: %w", archiveName, err)
+	}
+	sum := sha256.Sum256(archiveBody)
+	if actual := hex.EncodeToString(sum[:]); actual != expected {
+		return fmt.Errorf("checksum mismatch for %s: expected %s, got %s", archiveName, expected, actual)
+	}
+	target := a.updateTarget
+	if target == "" {
+		target, err = os.Executable()
+		if err != nil {
+			return err
+		}
+		if resolved, err := filepath.EvalSymlinks(target); err == nil {
+			target = resolved
+		}
+	}
+	if err := installArchive(archiveBody, target); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "Upgraded to %s\n", release.TagName)
+	return nil
+}
+
+func installArchive(archive []byte, target string) error {
+	gz, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		return fmt.Errorf("read archive: %w", err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	dir := filepath.Dir(target)
+	temp, err := os.CreateTemp(dir, ".loop-upgrade-*")
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w (run with permission to update it)", dir, err)
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	found := false
+	for {
+		header, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			temp.Close()
+			return fmt.Errorf("read archive: %w", err)
+		}
+		if header.Typeflag != tar.TypeReg || filepath.Base(header.Name) != "loop" || header.Size > 100<<20 {
+			continue
+		}
+		if _, err := io.Copy(temp, tr); err != nil {
+			temp.Close()
+			return fmt.Errorf("extract loop binary: %w", err)
+		}
+		found = true
+		break
+	}
+	if !found {
+		temp.Close()
+		return errors.New("release archive does not contain a loop binary")
+	}
+	if err := temp.Chmod(0o755); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempName, target); err != nil {
+		return fmt.Errorf("replace %s: %w", target, err)
+	}
+	return nil
+}

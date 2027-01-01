@@ -220,6 +220,19 @@ loop skill print
 	"version": `loop version
 
   Print the version and commit. loop --version and loop -v do the same.`,
+	"upgrade": `loop upgrade [--check] [--force]
+
+  Download the latest release for this OS and architecture, verify its
+  SHA-256 checksum against SHA256SUMS, and replace the running binary.
+
+  --check  Only report whether an update is available
+  --force  Reinstall even if the current version is the latest
+
+  loop upgrade --check
+  loop upgrade`,
+	"man": `loop man
+
+  Print the loop(1) manual page source in roff format.`,
 }
 
 const overview = `
@@ -249,6 +262,8 @@ const overview = `
     loop import cron.d              Preview migration from /etc/cron.d and friends
     loop skill install              Teach Claude Code, Codex, and other agents Loop
     loop completion <shell>         Generate shell completion
+    loop upgrade [--check]          Update the binary from the latest release
+    loop man                        Print the manual page source
     loop version                    Show version and commit
 
   Targets

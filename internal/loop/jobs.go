@@ -68,7 +68,7 @@ func (a application) addJob(args []string) error {
 		name = id
 	}
 	*every = strings.TrimPrefix(strings.Join(strings.Fields(*every), " "), "every ")
-	j := job{ID: id, Name: name, Run: strings.Join(words, " "), Every: *every, Cron: *cron, Notify: *notify != "", NotifyCondition: *notify}
+	j := job{ID: id, Name: name, Run: strings.Join(words, " "), Every: *every, Cron: *cron, Notify: *notify != "", NotifyCondition: *notify, Enabled: boolPtr(false)}
 	if err := j.validateFields(); err != nil {
 		return err
 	}
@@ -97,6 +97,63 @@ func (a application) addJob(args []string) error {
 		fmt.Fprintf(a.stdout, "Next: run it with %s. To schedule it, add every: or cron: with %s.\n", a.out.bold("loop once "+id), a.out.bold("loop edit "+id))
 	}
 	return nil
+}
+
+// updateJobEnabled writes the declarative enabled field into the job file,
+// preserving the rest of the file, and mirrors it into the state file for older
+// tools and locks.
+func (a application) updateJobEnabled(target string, enabled bool) error {
+	j, err := loadJob(a.root, target)
+	if err != nil {
+		return err
+	}
+	lock, err := a.catalogLock()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	rel := filepath.Join("loops", j.source)
+	f, err := os.OpenInRoot(a.root, rel)
+	if err != nil {
+		return err
+	}
+	body, readErr := io.ReadAll(f)
+	f.Close()
+	if readErr != nil {
+		return readErr
+	}
+	lines := strings.Split(string(body), "\n")
+	value := "enabled: false"
+	if enabled {
+		value = "enabled: true"
+	}
+	found := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "enabled:") {
+			lines[i] = value
+			found = true
+			break
+		}
+	}
+	if !found {
+		if len(lines) > 0 && lines[len(lines)-1] == "" {
+			lines = append(lines[:len(lines)-1], value, "")
+		} else {
+			lines = append(lines, value)
+		}
+	}
+	updated := []byte(strings.Join(lines, "\n"))
+	var check job
+	if err := decodeYAML(bytes.NewReader(updated), filepath.Join(a.root, rel), &check); err != nil {
+		return err
+	}
+	if err := check.validateFields(); err != nil {
+		return err
+	}
+	if err := replaceFile(filepath.Join(a.root, rel), func(w io.Writer) error { _, err := w.Write(updated); return err }); err != nil {
+		return err
+	}
+	return a.files.setEnabled(j.ID, enabled)
 }
 
 func (a application) catalogLock() (*os.File, error) {
@@ -330,7 +387,7 @@ func (a application) listJobs(idsOnly bool) error {
 			continue
 		}
 		desc := "-"
-		if j.Cron != "" || j.Every != "" || len(j.On) != 0 {
+		if j.hasTrigger() {
 			desc = s.describe(j)
 		}
 		t.row(t.paint(j.ID, a.out.bold), t.paint(desc, dash(a.out)), t.paint(strings.Join(strings.Fields(j.Description), " "), a.out.dim))
@@ -372,7 +429,7 @@ func (a application) listJobsJSON() error {
 		} else {
 			item.Schedule = s.describe(j)
 		}
-		if item.Enabled, err = a.files.enabled(j.ID); err != nil {
+		if item.Enabled, err = a.jobEnabled(j); err != nil {
 			item.Error = err.Error()
 		}
 		out = append(out, item)
