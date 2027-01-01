@@ -45,6 +45,7 @@ type job struct {
 	NotifyIncludeOutput bool              `yaml:"notify-include-output,omitempty"`
 	Enabled             *bool             `yaml:"enabled,omitempty"`
 	Needs               []string          `yaml:"needs,omitempty"`
+	RunAs               string            `yaml:"run-as,omitempty"`
 }
 
 type config struct {
@@ -65,6 +66,7 @@ var (
 	jobID       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 	humanPeriod = regexp.MustCompile(`^([0-9]+)\s*([a-z]+)$`)
 	cronParser  = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
+	runAsName   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`)
 )
 
 func readYAML(root, name string, dst any) error {
@@ -242,6 +244,9 @@ func (j *job) validateFields() error {
 			return fmt.Errorf("needs lists %q twice", need)
 		}
 		seenNeeds[need] = true
+	}
+	if j.RunAs != "" && !runAsName.MatchString(j.RunAs) {
+		return fmt.Errorf("run-as %q is not a valid account name", j.RunAs)
 	}
 	if j.NotifyWebhook != "" {
 		u, err := url.Parse(j.NotifyWebhook)

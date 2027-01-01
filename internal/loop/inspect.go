@@ -206,7 +206,10 @@ func (a application) checkRunnable(j job, name string, files []string) error {
 			return fmt.Errorf("cron %q never matches a date", j.Cron)
 		}
 	}
-	e := a.environment(j)
+	e, err := a.environment(j)
+	if err != nil {
+		return err
+	}
 	shell, err := e.shellPath()
 	if err != nil {
 		return err

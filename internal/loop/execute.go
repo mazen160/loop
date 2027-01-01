@@ -55,6 +55,17 @@ func (a application) attempt(ctx context.Context, j job, trigger string) (int, e
 }
 
 func (a application) runAttempt(ctx context.Context, j job, trigger string, recordOverlap bool) (int, error) {
+	return a.runAttemptWithStop(ctx, ctx, j, trigger, recordOverlap)
+}
+
+// runAttemptWithStop uses joinCtx for executing the command and stopCtx for
+// waiting between retries (and future queued starts). Disabling or retiring a
+// worker cancels stopCtx so backoff ends promptly, while the current command
+// keeps its documented behaviour of finishing first.
+func (a application) runAttemptWithStop(ctx, stopCtx context.Context, j job, trigger string, recordOverlap bool) (int, error) {
+	if stopCtx == nil {
+		stopCtx = ctx
+	}
 	lock, err := a.files.stateLock(j.ID, "run", false)
 	if err == nil {
 		if err = a.files.recoverPending(j.ID); err != nil {
@@ -99,7 +110,9 @@ func (a application) runAttempt(ctx context.Context, j job, trigger string, reco
 		if !attempted {
 			return 0, runErr
 		}
-		retry := record.ExitStatus != 0 && !record.Interrupted && attempt <= j.Retries && ctx.Err() == nil
+		// The run lock stays held between retries: a retrying job is still
+		// running, so scheduled triggers are skipped and loop once reports busy.
+		retry := record.ExitStatus != 0 && !record.Interrupted && attempt <= j.Retries && ctx.Err() == nil && stopCtx.Err() == nil
 		record.Interim = retry
 		if err := a.files.append(record); err != nil {
 			return record.ExitStatus, errors.Join(runErr, fmt.Errorf("save run history: %w", err))
@@ -116,6 +129,9 @@ func (a application) runAttempt(ctx context.Context, j job, trigger string, reco
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
+			return record.ExitStatus, runErr
+		case <-stopCtx.Done():
 			timer.Stop()
 			return record.ExitStatus, runErr
 		case <-timer.C:
@@ -153,7 +169,10 @@ func (f files) recoverPending(id string) error {
 	if err != nil || state.Pending == nil {
 		return err
 	}
-	if state.PendingPID > 0 && state.PendingBoot == bootID() && processAlive(state.PendingPID) {
+	currentBoot := bootID()
+	// Fail closed when boot identity is unavailable: never assume a PID from
+	// an earlier boot belongs to this one.
+	if state.PendingPID > 0 && currentBoot != "" && state.PendingBoot == currentBoot && processAlive(state.PendingPID) {
 		return errBusy
 	}
 	record := *state.Pending
@@ -207,9 +226,13 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 	if a.supervising {
 		stdout.terminal, stderr.terminal = io.Discard, io.Discard
 	}
-	e := a.environment(j)
 	record := runRecord{JobID: j.ID, Trigger: trigger, StartedAt: time.Now().UTC(), Attempt: attempt}
 	record.RunID = newRunID(record.StartedAt)
+	e, err := a.environment(j)
+	if err != nil {
+		record.ExitStatus, record.Error, record.FinishedAt = 126, err.Error(), time.Now().UTC()
+		return record, true, err
+	}
 	e.values["LOOP_JOB_ID"] = j.ID
 	e.values["LOOP_TRIGGER"] = trigger
 	e.values["LOOP_RUN_ID"] = record.RunID
@@ -224,7 +247,7 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 	}
 	cmd := exec.Command(shell, args...)
 	cmd.Dir, cmd.Env = e.dir, envStrings(e.values)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = e.sysProcAttr()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = stopTimeout
 

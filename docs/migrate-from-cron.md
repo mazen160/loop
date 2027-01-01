@@ -17,7 +17,7 @@ loop enable <id>                               # let Loop take over
 loop import crontab --restore                  # undo the cutover (checks for intervening edits)
 ```
 
-`@hourly`/`@daily`/etc. map to five-field cron, `@reboot` becomes `on: [login]` (marked as an approximation), `SHELL`/`PATH`/`CRON_TZ`/`TZ`/other assignments apply to the lines after them, and `MAILTO` maps to a failure notification (on Linux it is flagged as dropped instead, because desktop notifications are macOS only). Unescaped `%`, system-style user fields, and anything else without a tested equivalent is marked for manual review. Imported jobs get stable IDs, so repeating an import finds the same jobs and reports local edits. Backups are written to `~/.loop/state/crontab.backup.*`.
+`@hourly`/`@daily`/etc. map to five-field cron, `@reboot` is marked for manual review because Loop has no boot trigger yet (login is not equivalent), `SHELL`/`PATH`/`CRON_TZ`/`TZ`/other assignments apply to the lines after them, and `MAILTO` maps to a failure notification (on Linux it is flagged as dropped instead, because desktop notifications are macOS only). Unescaped `%`, system-style user fields, and anything else without a tested equivalent is marked for manual review. Imported jobs get stable IDs, so repeating an import finds the same jobs and reports local edits. Backups are written to `~/.loop/state/crontab.backup.*`.
 
 ## System cron files
 

@@ -249,13 +249,21 @@ func TestEnvironmentKeepsLocaleAndTempDir(t *testing.T) {
 	a := newApplication(t.TempDir(), io.Discard, io.Discard)
 	t.Setenv("LANG", "en_CA.UTF-8")
 	t.Setenv("TMPDIR", "/private/user-tmp")
-	values := a.environment(job{ID: "env"}).values
+	env, err := a.environment(job{ID: "env"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := env.values
 	if values["LANG"] != "en_CA.UTF-8" || values["TMPDIR"] != "/private/user-tmp" {
 		t.Fatalf("inherited: LANG=%q TMPDIR=%q", values["LANG"], values["TMPDIR"])
 	}
 	t.Setenv("LANG", "")
 	t.Setenv("TMPDIR", "")
-	values = a.environment(job{ID: "env"}).values
+	env, err = a.environment(job{ID: "env"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values = env.values
 	if values["LANG"] != "C.UTF-8" || values["TMPDIR"] != "/tmp" {
 		t.Fatalf("defaults: LANG=%q TMPDIR=%q", values["LANG"], values["TMPDIR"])
 	}

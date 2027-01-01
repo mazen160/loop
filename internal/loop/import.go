@@ -278,8 +278,11 @@ func importJobs(lines []string, opt cronParse, zone runtimeConfig) []importedJob
 		var notes []string
 		blocked := false
 		if spec == "@reboot" {
-			job.Cron, job.On = "", []string{"login"}
-			notes = append(notes, "@reboot approximated by login")
+			// There is no boot trigger yet, and login is not equivalent. Keep
+			// @reboot out of automatic imports rather than changing its meaning.
+			job.Cron, job.On = "", nil
+			blocked = true
+			notes = append(notes, "@reboot needs manual review: Loop has no boot trigger yet (login is not the same as boot)")
 		} else if alias, ok := cronAliases[spec]; ok {
 			job.Cron = alias
 		}

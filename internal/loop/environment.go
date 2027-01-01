@@ -9,7 +9,9 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 )
 
 var homeVariable = regexp.MustCompile(`\$\{HOME\}|\$HOME($|[^A-Za-z0-9_])`)
@@ -40,25 +42,22 @@ func expandHome(value, directory string) string {
 type jobEnvironment struct {
 	dir, shell string
 	values     map[string]string
+	identity   runIdentity
 }
 
-func (a application) environment(j job) jobEnvironment {
-	path := "/usr/local/bin:/usr/bin:/bin"
-	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		path = "/opt/homebrew/bin:" + path
-	}
+// runIdentity is who a job runs as. Per-user jobs use the invoking account;
+// system jobs resolve the target account and drop privileges in the child.
+type runIdentity struct {
+	username, home, tempDir, lang string
+	uid, gid                      uint32
+	groups                        []uint32
+	drop                          bool
+}
+
+func (a application) defaultIdentity() runIdentity {
 	username := ""
 	if account, err := user.Current(); err == nil {
 		username = account.Username
-	}
-	shell := j.Shell
-	if shell == "" {
-		shell = "/bin/bash"
-	}
-	shell = expandHome(shell, a.home)
-	dir := expandHome(j.Workdir, a.home)
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(a.home, dir)
 	}
 	// Keep the user's locale and per-user temp directory (macOS gives each user
 	// a private one). The service may start without LANG, so default to UTF-8.
@@ -66,16 +65,89 @@ func (a application) environment(j job) jobEnvironment {
 	if lang == "" {
 		lang = "C.UTF-8"
 	}
+	return runIdentity{username: username, home: a.home, tempDir: os.TempDir(), lang: lang}
+}
+
+func (a application) identityFor(j job) (runIdentity, error) {
+	if j.RunAs == "" {
+		return a.defaultIdentity(), nil
+	}
+	if !a.system {
+		return runIdentity{}, errors.New("run-as requires system mode")
+	}
+	account, err := user.Lookup(j.RunAs)
+	if err != nil {
+		return runIdentity{}, fmt.Errorf("run-as %q: %w", j.RunAs, err)
+	}
+	uid, err := strconv.ParseUint(account.Uid, 10, 32)
+	if err != nil {
+		return runIdentity{}, fmt.Errorf("run-as %q: invalid uid %q", j.RunAs, account.Uid)
+	}
+	gid, err := strconv.ParseUint(account.Gid, 10, 32)
+	if err != nil {
+		return runIdentity{}, fmt.Errorf("run-as %q: invalid gid %q", j.RunAs, account.Gid)
+	}
+	if account.HomeDir == "" || !filepath.IsAbs(account.HomeDir) {
+		return runIdentity{}, fmt.Errorf("run-as %q: account has no absolute home directory", j.RunAs)
+	}
+	ids, err := account.GroupIds()
+	if err != nil {
+		return runIdentity{}, fmt.Errorf("run-as %q: list groups: %w", j.RunAs, err)
+	}
+	var groups []uint32
+	for _, id := range ids {
+		value, err := strconv.ParseUint(id, 10, 32)
+		if err != nil {
+			return runIdentity{}, fmt.Errorf("run-as %q: invalid group %q", j.RunAs, id)
+		}
+		if !slices.Contains(groups, uint32(value)) {
+			groups = append(groups, uint32(value))
+		}
+	}
+	// Never inherit the daemon's HOME, TMPDIR or LANG. The target account gets
+	// its own home and a shared temp directory; config env can override extras.
+	return runIdentity{
+		username: account.Username, home: account.HomeDir, tempDir: "/tmp", lang: "C.UTF-8",
+		uid: uint32(uid), gid: uint32(gid), groups: groups, drop: true,
+	}, nil
+}
+
+func (e jobEnvironment) sysProcAttr() *syscall.SysProcAttr {
+	attr := &syscall.SysProcAttr{Setpgid: true}
+	if e.identity.drop {
+		attr.Credential = &syscall.Credential{Uid: e.identity.uid, Gid: e.identity.gid, Groups: e.identity.groups}
+	}
+	return attr
+}
+
+func (a application) environment(j job) (jobEnvironment, error) {
+	identity, err := a.identityFor(j)
+	if err != nil {
+		return jobEnvironment{}, err
+	}
+	path := "/usr/local/bin:/usr/bin:/bin"
+	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
+		path = "/opt/homebrew/bin:" + path
+	}
+	shell := j.Shell
+	if shell == "" {
+		shell = "/bin/bash"
+	}
+	shell = expandHome(shell, identity.home)
+	dir := expandHome(j.Workdir, identity.home)
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(identity.home, dir)
+	}
 	values := map[string]string{
-		"HOME": a.home, "USER": username, "LOGNAME": username,
-		"SHELL": shell, "TMPDIR": os.TempDir(), "LANG": lang, "PATH": path, "PWD": dir,
+		"HOME": identity.home, "USER": identity.username, "LOGNAME": identity.username,
+		"SHELL": shell, "TMPDIR": identity.tempDir, "LANG": identity.lang, "PATH": path, "PWD": dir,
 	}
 	for _, source := range []map[string]string{a.settings.env, j.Env} {
 		for name, value := range source {
-			values[name] = expandHome(value, a.home)
+			values[name] = expandHome(value, identity.home)
 		}
 	}
-	return jobEnvironment{dir, shell, values}
+	return jobEnvironment{dir, shell, values, identity}, nil
 }
 
 func envStrings(values map[string]string) []string {
@@ -114,7 +186,10 @@ func (a application) printEnvironment(target string, show bool) error {
 	if err != nil {
 		return err
 	}
-	e := a.environment(j)
+	e, err := a.environment(j)
+	if err != nil {
+		return err
+	}
 	shell, err := e.shellPath()
 	if err != nil {
 		return err

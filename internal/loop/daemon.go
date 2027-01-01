@@ -99,6 +99,7 @@ type worker struct {
 	job      job
 	settings runtimeConfig
 	stop     chan struct{}
+	cancel   context.CancelFunc
 	events   chan string
 	done     chan struct{}
 	stopping bool
@@ -107,6 +108,9 @@ type worker struct {
 func (w *worker) retire() {
 	if !w.stopping {
 		close(w.stop)
+		if w.cancel != nil {
+			w.cancel()
+		}
 		w.stopping = true
 	}
 }
@@ -265,7 +269,8 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 				}
 				continue
 			}
-			w = &worker{job: j, settings: current, stop: make(chan struct{}), events: make(chan string, 8), done: make(chan struct{})}
+			wctx, wcancel := context.WithCancel(ctx)
+			w = &worker{job: j, settings: current, stop: make(chan struct{}), cancel: wcancel, events: make(chan string, 8), done: make(chan struct{})}
 			workers[name] = w
 			child := a
 			child.settings, child.interactive = current, false
@@ -286,7 +291,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 			}
 			go func() {
 				defer close(w.done)
-				err := child.scheduleJob(ctx, w.stop, w.events, j, spec)
+				err := child.scheduleJob(ctx, wctx, w.stop, w.events, j, spec)
 				if errors.Is(err, errBusy) {
 					busyMu.Lock()
 					first := !busyLogged[j.ID]

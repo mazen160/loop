@@ -27,6 +27,7 @@ type application struct {
 	errOut       style // paints stderr when it is a color terminal
 	interactive  bool
 	supervising  bool
+	system       bool // explicit system mode; no CLI enables it yet
 	daemonLog    *daemonLog
 	onSuccess    func(string)
 	notify       func(context.Context, string, runRecord) error

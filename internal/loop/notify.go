@@ -11,14 +11,13 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
-	"syscall"
 	"time"
 )
 
 func (a application) notifyResult(ctx context.Context, j job, r runRecord) {
 	// Desktop notifications are macOS only. Ignore notify: true elsewhere so a
 	// portable job file does not log the same error on every run.
-	if j.Notify && runtime.GOOS == "darwin" {
+	if j.Notify && runtime.GOOS == "darwin" && !a.system {
 		if err := a.notify(ctx, j.Name, r); err != nil {
 			a.report(fmt.Errorf("notify %s: %w", j.ID, err))
 		}
@@ -36,7 +35,10 @@ func (a application) notifyResult(ctx context.Context, j job, r runRecord) {
 }
 
 func (a application) notifyCommand(ctx context.Context, j job, r runRecord) error {
-	e := a.environment(j)
+	e, err := a.environment(j)
+	if err != nil {
+		return err
+	}
 	shell, err := e.shellPath()
 	if err != nil {
 		return err
@@ -47,7 +49,7 @@ func (a application) notifyCommand(ctx context.Context, j job, r runRecord) erro
 	}
 	cmd := exec.Command(shell, args...)
 	cmd.Dir, cmd.WaitDelay = e.dir, stopTimeout
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = e.sysProcAttr()
 	e.values["LOOP_JOB_ID"], e.values["LOOP_RESULT"], e.values["LOOP_RUN_ID"] = j.ID, r.result(), r.id()
 	e.values["LOOP_EXIT_STATUS"], e.values["LOOP_DURATION_MS"] = strconv.Itoa(r.ExitStatus), strconv.FormatInt(r.duration().Milliseconds(), 10)
 	cmd.Env = envStrings(e.values)

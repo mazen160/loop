@@ -11,6 +11,13 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 - `loop upgrade [--check] [--force]` self-update with checksum verification of the release archive.
 - `loop man` command, generated `man/loop.1`, and shell completions packaged in deb, rpm and apk releases.
 
+### Fixed
+- Disabling or reloading a job now cancels retry backoff promptly using a per-worker context, while a running command still finishes.
+- Pending-run recovery fails closed when the saved or current boot ID is empty, instead of treating an old PID as live.
+- Catch-up runs that collide with an active run record `skipped` with `previous run still active`.
+- `loop import` no longer maps `@reboot` to `on: [login]`; it is marked for manual review until a real boot trigger exists.
+- Documented that retrying jobs keep their run lock during backoff.
+
 ### Removed
 - The Homebrew cask from releases. Install with `go install` or a release archive for now.
 

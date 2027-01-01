@@ -37,6 +37,7 @@ notify-webhook: https://example.com/hook
 notify-include-output: false
 enabled: true              # declarative schedule state; falls back to state file if omitted
 needs: [backup-notes]      # run after these jobs succeed; cycles are errors
+run-as: root               # reserved for system mode; rejected in per-user mode
 ```
 
 - `id`, `name`, and `run` are required. Unknown keys, invalid IDs, and files whose `id` does not match the filename are rejected. Hidden files are ignored (`loop edit` keeps its copy there).
@@ -48,6 +49,8 @@ needs: [backup-notes]      # run after these jobs succeed; cycles are errors
 - **Execution.** `workdir` (default `$HOME`), `shell` (default `/bin/bash`), `login-shell: true` to run it as a login shell, and `env` for extra variables. `~` and `$HOME` expand in `workdir`, `shell`, and `env` values. `timeout` sends SIGTERM to the process group, waits, then SIGKILL, recording exit status 124. `retries` retries failed or timed attempts (not interrupts) with a delay that doubles each attempt, capped at one hour or `retry-delay`. Each attempt is recorded; notifications fire once on the final result.
 - **Enablement.** `enabled: true|false` in the YAML is authoritative when present. `loop enable` / `loop disable` update that field in place (preserving the rest of the file) and mirror it into `~/.loop/state/`. A running daemon rescans job files every 5 seconds, so direct YAML edits — including `enabled` — are picked up without a restart. Jobs without the field keep using the state file.
 - **Dependencies.** `needs` lists job IDs that must finish successfully before this job runs. A job with `needs` runs automatically after every dependency has a successful latest run that finished since this job last started; it may also have its own `every`/`cron` schedule. Unknown IDs and cycles are reported by `loop status` and skipped by the daemon.
+- **Retries and overlap.** A job waiting between retries keeps its run lock and counts as running: scheduled triggers are recorded as `skipped`, and `loop once` reports `already running`. `retry-delay` backoff does not release the lock. Disabling or reloading a job stops a pending retry wait, while an already running command is allowed to finish.
+- **`run-as`.** System-mode groundwork only: per-user Loop rejects `run-as`; a future explicit system daemon will resolve the target account's home, environment, and credentials before running the child.
 - **Missed runs.** Missed occurrences are recorded as `missed`. `catch-up: true` runs at most once after a gap. An attempt interrupted by a crash is recorded as `unknown` and never replayed.
 - **Notifications.** `notify: true` shows a desktop notification on macOS; Linux ignores it, so use `notify-command` (for example with `notify-send`). `notify-condition` is `failure` (default), `success`, `change`, or `always`. `notify-command` runs your shell command with `LOOP_JOB_ID`, `LOOP_RESULT`, `LOOP_EXIT_STATUS`, `LOOP_RUN_ID`, and `LOOP_DURATION_MS` (10 second limit). `notify-webhook` POSTs JSON metadata; set `notify-include-output: true` to include stdout and stderr. Notification failures go to stderr and the daemon log and never change the run's status.
 

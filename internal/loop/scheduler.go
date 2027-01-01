@@ -53,10 +53,13 @@ func (a application) schedule(ctx context.Context, j job, spec timing, retention
 	if a.settings.outputRetention == 0 {
 		a.settings.outputRetention = retention
 	}
-	return a.scheduleJob(ctx, nil, nil, j, spec)
+	return a.scheduleJob(ctx, ctx, nil, nil, j, spec)
 }
 
-func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, events <-chan string, j job, spec timing) error {
+func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struct{}, events <-chan string, j job, spec timing) error {
+	if stopCtx == nil {
+		stopCtx = ctx
+	}
 	lock, err := a.files.stateLock(j.ID, "scheduler", false)
 	if errors.Is(err, errBusy) {
 		return fmt.Errorf("%s already has a foreground scheduler or daemon runner: %w", j.ID, errBusy)
@@ -108,7 +111,7 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 				return enabledErr
 			}
 			if enabled {
-				ran, err := a.handleGap(ctx, j, spec, signature, state.LastScheduledAt, now, "missed")
+				ran, err := a.handleGapWithStop(ctx, stopCtx, j, spec, signature, state.LastScheduledAt, now, "missed")
 				if err != nil {
 					a.report(err)
 				}
@@ -128,7 +131,7 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 	attempt := func(trigger string) {
 		runner.Active = true
 		save()
-		code, err := a.runAttempt(ctx, j, trigger, true)
+		code, err := a.runAttemptWithStop(ctx, stopCtx, j, trigger, true)
 		runner.Active = false
 		if err != nil {
 			a.report(err)
@@ -166,7 +169,7 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 			}
 			now := time.Now()
 			if event == "wake" && periodic && runner.Next.Round(0).Before(now.Round(0)) {
-				runner.Next = a.resumeAfterGap(ctx, j, spec, signature, runner.Next, now)
+				runner.Next = a.resumeAfterGap(ctx, stopCtx, j, spec, signature, runner.Next, now)
 			}
 			if event == "needs" {
 				if a.needsReady(j) {
@@ -186,7 +189,7 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 					break
 				}
 				if now.Round(0).Sub(due.Round(0)) > 30*time.Second {
-					runner.Next = a.resumeAfterGap(ctx, j, spec, signature, due, now)
+					runner.Next = a.resumeAfterGap(ctx, stopCtx, j, spec, signature, due, now)
 					break
 				}
 				if err := a.recordCursor(j.ID, signature, due); err != nil {
@@ -201,7 +204,7 @@ func (a application) scheduleJob(ctx context.Context, stop <-chan struct{}, even
 						}
 					}
 					if ctx.Err() == nil {
-						if _, err := a.handleGap(ctx, j, spec, signature, due, time.Now(), "skipped"); err != nil {
+						if _, err := a.handleGapWithStop(ctx, stopCtx, j, spec, signature, due, time.Now(), "skipped"); err != nil {
 							a.report(err)
 						}
 					}
@@ -226,12 +229,12 @@ func untilDue(due, now time.Time) time.Duration {
 	return min(due.Round(0).Sub(now.Round(0)), recheckEvery)
 }
 
-func (a application) resumeAfterGap(ctx context.Context, j job, spec timing, signature string, due, now time.Time) time.Time {
+func (a application) resumeAfterGap(ctx, stopCtx context.Context, j job, spec timing, signature string, due, now time.Time) time.Time {
 	previous := due.Add(-time.Nanosecond)
 	if spec.interval != 0 {
 		previous = due.Add(-spec.interval)
 	}
-	if _, err := a.handleGap(ctx, j, spec, signature, previous, now, "missed"); err != nil {
+	if _, err := a.handleGapWithStop(ctx, stopCtx, j, spec, signature, previous, now, "missed"); err != nil {
 		a.report(err)
 	}
 	return spec.next(previous, time.Now())
@@ -264,6 +267,10 @@ func missedOccurrences(spec timing, after, before time.Time) (int, time.Time, ti
 }
 
 func (a application) handleGap(ctx context.Context, j job, spec timing, signature string, after, before time.Time, result string) (bool, error) {
+	return a.handleGapWithStop(ctx, ctx, j, spec, signature, after, before, result)
+}
+
+func (a application) handleGapWithStop(ctx, stopCtx context.Context, j job, spec timing, signature string, after, before time.Time, result string) (bool, error) {
 	state, err := a.files.state(j.ID)
 	if err != nil {
 		return false, err
@@ -291,7 +298,7 @@ func (a application) handleGap(ctx context.Context, j job, spec timing, signatur
 		return false, err
 	}
 	if result == "missed" && j.CatchUp {
-		_, err := a.attempt(ctx, j, "catch-up")
+		_, err := a.runAttemptWithStop(ctx, stopCtx, j, "catch-up", true)
 		return true, err
 	}
 	return false, nil

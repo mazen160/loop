@@ -139,6 +139,10 @@ dependencies have succeeded since this job last ran, Loop runs it
 automatically. Cycles and unknown dependencies are reported by
 .B loop status
 and skipped by the daemon.
+.PP
+.B run\-as
+is reserved for future system mode and is rejected by the per-user daemon.
+A job waiting between retries keeps its run lock and counts as running.
 .SH CONFIGURATION
 .B ~/.loop/config.yaml
 sets defaults for all jobs:
