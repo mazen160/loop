@@ -33,7 +33,7 @@ archives:
 nfpms:
   - id: loop
     package_name: loop
-    builds: [loop]
+    ids: [loop]
     vendor: Mazin Ahmed
     homepage: https://github.com/mazen160/loop
     maintainer: Mazin Ahmed <mazin@mazinahmed.net>

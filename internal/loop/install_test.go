@@ -51,8 +51,7 @@ func TestInstallScriptVerifiesChecksum(t *testing.T) {
 	checksum := hex.EncodeToString(sum[:])
 	goodSums := checksum + "  " + archiveName + "\n"
 	var sumsMu sync.Mutex
-	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/releases/latest":
 			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": tag})
