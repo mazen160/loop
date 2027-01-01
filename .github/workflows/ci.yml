@@ -39,14 +39,22 @@ jobs:
       - name: Smoke test
         if: runner.os != 'Windows'
         run: bash scripts/demo.sh ./bin/loop
+      - name: Check installer syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/install.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
       - name: Windows smoke test
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $home = Join-Path $env:RUNNER_TEMP 'loop-smoke'
-          New-Item -ItemType Directory -Path $home -Force | Out-Null
-          $env:HOME = $home
-          $env:USERPROFILE = $home
+          $loopHome = Join-Path $env:RUNNER_TEMP 'loop-smoke'
+          New-Item -ItemType Directory -Path $loopHome -Force | Out-Null
+          $env:HOME = $loopHome
+          $env:USERPROFILE = $loopHome
           .\bin\loop.exe version
           .\bin\loop.exe add hello --every "1 min" -- "echo hello"
           .\bin\loop.exe once hello
