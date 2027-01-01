@@ -4,7 +4,7 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-## [0.1.3] - 2027-01-01
+## [0.1.4] - 2027-01-01
 
 ### Added
 - Native Windows support (amd64 and arm64): LockFileEx locks, reparse-point-safe file opens, Windows ACL ownership checks, Job Object process trees for timeouts/interrupts, `cmd.exe`/PowerShell shell support, per-user Task Scheduler service (`LoopDaemon`), `scripts/install.ps1`, PowerShell completion, zip releases and Windows self-upgrade.
@@ -66,7 +66,8 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 First release.
 
-[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/mazen160/loop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/mazen160/loop/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mazen160/loop/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mazen160/loop/compare/v0.1.0...v0.1.1
