@@ -6,10 +6,17 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -179,5 +186,66 @@ func TestWindowsInstallZip(t *testing.T) {
 	got, err := os.ReadFile(target)
 	if err != nil || string(got) != string(body) {
 		t.Fatalf("replaced binary: %q %v", got, err)
+	}
+}
+
+func TestWindowsPowerShellInstaller(t *testing.T) {
+	shell, err := exec.LookPath("pwsh")
+	if err != nil {
+		shell, err = exec.LookPath("powershell")
+		if err != nil {
+			t.Skip("PowerShell not available")
+		}
+	}
+	tag := "v9.9.9"
+	archiveName := "loop_9.9.9_windows_" + runtime.GOARCH + ".zip"
+	body := []byte("fake loop windows exe")
+	var archive bytes.Buffer
+	zw := zip.NewWriter(&archive)
+	w, err := zw.Create("loop.exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(archive.Bytes())
+	sums := hex.EncodeToString(sum[:]) + "  " + archiveName + "\n"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": tag})
+		case "/" + tag + "/SHA256SUMS":
+			_, _ = w.Write([]byte(sums))
+		case "/" + tag + "/" + archiveName:
+			_, _ = w.Write(archive.Bytes())
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	script, err := filepath.Abs(filepath.Join("..", "..", "scripts", "install.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(dir string) ([]byte, error) {
+		cmd := exec.Command(shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script)
+		cmd.Env = append(os.Environ(),
+			"LOOP_API_URL="+server.URL+"/releases/latest",
+			"LOOP_RELEASES_URL="+server.URL,
+			"LOOP_INSTALL_DIR="+dir,
+		)
+		return cmd.CombinedOutput()
+	}
+	installDir := t.TempDir()
+	if out, err := run(installDir); err != nil {
+		t.Fatalf("installer failed: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(filepath.Join(installDir, "loop.exe"))
+	if err != nil || string(got) != string(body) {
+		t.Fatalf("installed exe: %q %v", got, err)
 	}
 }
