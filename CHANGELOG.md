@@ -4,6 +4,8 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.1.3] - 2027-01-01
+
 ### Added
 - Declarative `enabled: true|false` in job YAML as the source of truth; `loop enable`/`disable` edit the YAML in place, and the daemon picks up YAML edits on its reload scan.
 - `needs:` dependency chains with cycle and unknown-job detection in `loop status` and the daemon, plus automatic runs after dependencies succeed.
@@ -63,7 +65,8 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 First release.
 
-[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/mazen160/loop/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mazen160/loop/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mazen160/loop/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mazen160/loop/releases/tag/v0.1.0
