@@ -210,13 +210,14 @@ loop skill print
   print      Write the skill's SKILL.md to stdout
 
   loop skill install`,
-	"completion": `loop completion <bash|zsh|fish>
+	"completion": `loop completion <bash|zsh|fish|powershell>
 
   Print a shell completion script.
 
   loop completion zsh > "${fpath[1]}/_loop"
   loop completion bash > ~/.local/share/bash-completion/completions/loop
-  loop completion fish > ~/.config/fish/completions/loop.fish`,
+  loop completion fish > ~/.config/fish/completions/loop.fish
+  loop completion powershell > loop.ps1`,
 	"version": `loop version
 
   Print the version and commit. loop --version and loop -v do the same.`,

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package loop
 
 import (
@@ -293,7 +295,7 @@ func TestJobFilePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private := ownerWritable(fakeMode{info, 0o664})
+	private := ownerWritable(fakeMode{info, 0o664}, path)
 	if err := load(0o664); (err == nil) != private {
 		t.Fatalf("group-writable with private group %v: %v", private, err)
 	}

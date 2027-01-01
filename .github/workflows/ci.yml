@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,12 +26,31 @@ jobs:
           go-version: stable
           check-latest: true
       - name: Check formatting
+        shell: bash
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
       - run: go test -race ./...
-      - run: go build -o bin/loop ./cmd/loop
+      - name: Build
+        if: runner.os != 'Windows'
+        run: go build -o bin/loop ./cmd/loop
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: go build -o bin/loop.exe ./cmd/loop
       - name: Smoke test
+        if: runner.os != 'Windows'
         run: bash scripts/demo.sh ./bin/loop
+      - name: Windows smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $home = Join-Path $env:RUNNER_TEMP 'loop-smoke'
+          New-Item -ItemType Directory -Path $home -Force | Out-Null
+          $env:HOME = $home
+          $env:USERPROFILE = $home
+          .\bin\loop.exe version
+          .\bin\loop.exe add hello --every "1 min" -- "echo hello"
+          .\bin\loop.exe once hello
+          .\bin\loop.exe logs hello --last
 
   lint:
     runs-on: ubuntu-latest

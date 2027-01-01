@@ -7,11 +7,9 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // System cron runs these folders through run-parts, always as root.
@@ -81,18 +79,6 @@ func (a application) systemCronPaths() []string {
 		}
 	}
 	return paths
-}
-
-func fileOwner(info fs.FileInfo) string {
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		return ""
-	}
-	uid := strconv.FormatUint(uint64(st.Uid), 10)
-	if u, err := user.LookupId(uid); err == nil {
-		return u.Username
-	}
-	return uid
 }
 
 // readCronPath reads a system crontab, a cron.d folder, a run-parts folder

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 )
 
@@ -22,7 +21,7 @@ type runnerInfo struct {
 func (f files) runnerPath(id string) string { return filepath.Join(f.stateDir, id+".runner.json") }
 
 func (f files) lockHeld(path string) (bool, error) {
-	probe, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	probe, err := openNoFollow(path, os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -30,11 +29,11 @@ func (f files) lockHeld(path string) (bool, error) {
 		return false, err
 	}
 	defer probe.Close()
-	err = syscall.Flock(int(probe.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-	if errors.Is(err, syscall.EWOULDBLOCK) {
-		return true, nil
+	locked, err := tryLockFile(probe)
+	if err != nil {
+		return false, err
 	}
-	return false, err
+	return !locked, nil
 }
 
 func (f files) runner(id string) (runnerInfo, bool, error) {

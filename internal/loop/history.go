@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -53,7 +52,7 @@ func (r runRecord) failed() bool {
 // concurrent append visible on the next read, while atomic pruning keeps this
 // reader on the original file.
 func (f files) recent(id string, visit func(runRecord) bool) error {
-	log, err := os.OpenFile(f.logPath(id), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	log, err := openNoFollow(f.logPath(id), os.O_RDONLY, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

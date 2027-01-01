@@ -236,7 +236,7 @@ func (a application) editJob(ctx context.Context, target string) error {
 	}
 	prefix := ""
 	for {
-		cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "exec "+editor+" \"$1\"", "loop edit", temp.Name())
+		cmd := editorCommand(ctx, editor, temp.Name())
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = a.stdin, a.stdout, a.stderr
 		if err := cmd.Run(); err != nil {
 			return err

@@ -43,22 +43,20 @@ func (a application) notifyCommand(ctx context.Context, j job, r runRecord) erro
 	if err != nil {
 		return err
 	}
-	args := []string{"-c", j.NotifyCommand}
-	if j.LoginShell {
-		args = append([]string{"-l"}, args...)
-	}
-	cmd := exec.Command(shell, args...)
+	cmd := exec.Command(shell, shellArgs(shell, j.NotifyCommand, j.LoginShell)...)
 	cmd.Dir, cmd.WaitDelay = e.dir, stopTimeout
 	cmd.SysProcAttr = e.sysProcAttr()
 	e.values["LOOP_JOB_ID"], e.values["LOOP_RESULT"], e.values["LOOP_RUN_ID"] = j.ID, r.result(), r.id()
 	e.values["LOOP_EXIT_STATUS"], e.values["LOOP_DURATION_MS"] = strconv.Itoa(r.ExitStatus), strconv.FormatInt(r.duration().Milliseconds(), 10)
 	cmd.Env = envStrings(e.values)
-	if err := cmd.Start(); err != nil {
+	proc, err := startProcess(cmd)
+	if err != nil {
 		return err
 	}
+	defer proc.close()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	err, interrupted := waitCommand(ctx, cmd)
+	err, interrupted := waitCommand(ctx, cmd, proc)
 	if interrupted {
 		return ctx.Err()
 	}

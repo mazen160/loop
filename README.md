@@ -4,13 +4,13 @@
 
 **Cron jobs you can see, test, and trust.**
 
-Loop runs your shell jobs on a schedule on macOS and Linux without crontab.<br>
+Loop runs your shell jobs on a schedule on macOS, Linux, and Windows without crontab.<br>
 Every job is a readable YAML file, every run is recorded, and nothing runs until you say so.
 
 [![Release](https://img.shields.io/github/v/release/mazen160/loop?sort=semver)](https://github.com/mazen160/loop/releases)
 [![CI](https://github.com/mazen160/loop/actions/workflows/ci.yml/badge.svg)](https://github.com/mazen160/loop/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/mazen160/loop)](go.mod)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-informational)](#install)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-informational)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Install](#install) · [Quickstart](#quickstart) · [Job files](#job-files) · [Move off cron](docs/migrate-from-cron.md) · [Reference](docs/reference.md) · [Examples](examples/README.md)
@@ -33,11 +33,19 @@ Loop is the same idea with the blind spots removed:
 
 ## Install
 
+macOS and Linux:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mazen160/loop/main/scripts/install.sh | sh
 ```
 
-The installer downloads the release archive for your OS and architecture, verifies it against `SHA256SUMS`, and installs `loop` to `~/.local/bin` (or `/usr/local/bin` as root). Set `LOOP_VERSION`, `LOOP_INSTALL_DIR`, or `LOOP_RELEASES_URL` to override defaults.
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/mazen160/loop/main/scripts/install.ps1 | iex"
+```
+
+The installers download the release archive for your OS and architecture, verify it against `SHA256SUMS`, and install `loop` to `~/.local/bin` or `/usr/local/bin` (Unix) / `%LOCALAPPDATA%\Programs\loop` (Windows). Set `LOOP_VERSION`, `LOOP_INSTALL_DIR`, or `LOOP_RELEASES_URL` to override defaults. On Windows, Loop uses `cmd.exe` by default; set `shell: powershell.exe` or `shell: pwsh` for PowerShell jobs. `login-shell` and `run-as` are rejected on Windows.
 
 Other options:
 
@@ -47,7 +55,7 @@ loop upgrade --check                                # see if a newer release exi
 loop upgrade                                        # verify and replace the binary
 ```
 
-Prebuilt archives for macOS and Linux (amd64 and arm64), plus deb, rpm and apk packages with a man page and shell completions, are on the [releases page](https://github.com/mazen160/loop/releases). To build from a checkout, run `go build -o bin/loop ./cmd/loop`; `loop man` prints the manual page source.
+Prebuilt archives for macOS, Linux, and Windows (amd64 and arm64), plus deb, rpm and apk packages with a man page and shell completions, are on the [releases page](https://github.com/mazen160/loop/releases). To build from a checkout, run `go build -o bin/loop ./cmd/loop`; `loop man` prints the manual page source.
 
 ## Quickstart
 
@@ -97,7 +105,7 @@ Only `id`, `name` and `run` are required. `enabled` in the YAML is the source of
 | **History** | A JSONL record per run with result, exit status, duration and up to 64 KiB of stdout and stderr. `loop logs -f` follows live. |
 | **Predictable environment** | A fixed, inspectable environment instead of your shell profile. `loop env <job>` shows exactly what a job gets, with secrets redacted. |
 | **Notifications** | macOS desktop alerts, any shell command, or a JSON webhook, on failure, success, change or every run. |
-| **Background service** | A per-user launchd agent or systemd user unit. No root needed and no system files changed. |
+| **Background service** | A per-user launchd agent, systemd user unit, or Windows Task Scheduler logon task. No root needed and no system files changed. |
 | **Cron migration** | Preview your crontab or `/etc/cron.d`, import one job at a time, and undo the cutover. [Guide](docs/migrate-from-cron.md). |
 | **Agent-friendly** | `loop skill install` teaches Claude Code, Codex and other coding agents to manage jobs for you. |
 
@@ -116,7 +124,7 @@ Only `id`, `name` and `run` are required. `enabled` in the YAML is the source of
 | Run history and output | Mail, if configured | journald on Linux, files you set up on macOS | Built in, per run |
 | Catch-up after sleep | No (needs anacron) | `Persistent=` / launchd coalescing | `catch-up: true` |
 | Retries and timeouts | Hand-written | Partly | Built in |
-| Works the same on macOS and Linux | Mostly | No | Yes (desktop alerts are macOS only) |
+| Works the same on macOS, Linux, and Windows | Mostly | No | Yes (desktop alerts are macOS only) |
 
 The OS schedulers do more: system-wide jobs, resource limits, socket activation. If you need those, use them. Loop is for the jobs you would otherwise put in your own crontab.
 

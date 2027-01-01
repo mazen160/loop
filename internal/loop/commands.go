@@ -78,15 +78,24 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 	}
 	switch name {
 	case "daemon":
-		if os.Geteuid() == 0 {
+		flags := commandFlags(name)
+		hidden := flags.Bool("hidden", false, "hide the console window (Windows)")
+		targets, err := options(flags, args)
+		if err != nil {
+			return 2, err
+		}
+		if len(targets) != 0 {
+			return 2, fmt.Errorf("%w: daemon takes no arguments", errUsage)
+		}
+		if isRootUser() {
 			return 1, errors.New("run the daemon as the user who owns the jobs")
 		}
-		if len(args) != 0 {
-			return 2, fmt.Errorf("%w: daemon takes no arguments", errUsage)
+		if *hidden {
+			hideConsoleWindow()
 		}
 		return 0, a.daemon(ctx, 5*time.Second)
 	case "service":
-		if os.Geteuid() == 0 {
+		if isRootUser() {
 			return 1, errors.New("run the service command as the user who owns the jobs")
 		}
 		action, err := oneTarget(args, name)
@@ -195,6 +204,9 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 		}
 		return 0, a.listJobs(false)
 	case "import":
+		if runtime.GOOS == "windows" {
+			return 1, errors.New("cron import is not supported on Windows; use Task Scheduler")
+		}
 		if len(args) > 0 && args[0] == "cron.d" {
 			return 0, a.importCronD(args)
 		}

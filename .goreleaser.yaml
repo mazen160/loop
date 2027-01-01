@@ -8,7 +8,7 @@ builds:
     binary: loop
     flags: [-trimpath]
     env: [CGO_ENABLED=0]
-    goos: [darwin, linux]
+    goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w
@@ -18,6 +18,9 @@ builds:
 archives:
   - id: loop
     formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     name_template: "loop_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md

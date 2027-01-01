@@ -7,6 +7,7 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 ## [0.1.3] - 2027-01-01
 
 ### Added
+- Native Windows support (amd64 and arm64): LockFileEx locks, reparse-point-safe file opens, Windows ACL ownership checks, Job Object process trees for timeouts/interrupts, `cmd.exe`/PowerShell shell support, per-user Task Scheduler service (`LoopDaemon`), `scripts/install.ps1`, PowerShell completion, zip releases and Windows self-upgrade.
 - Declarative `enabled: true|false` in job YAML as the source of truth; `loop enable`/`disable` edit the YAML in place, and the daemon picks up YAML edits on its reload scan.
 - `needs:` dependency chains with cycle and unknown-job detection in `loop status` and the daemon, plus automatic runs after dependencies succeed.
 - `scripts/install.sh` curl installer with SHA-256 verification against `SHA256SUMS`.

@@ -8,11 +8,8 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
-	"os/user"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -361,27 +358,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 }
 
 func (a application) newLogin(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	boot, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
-	if runtime.GOOS == "darwin" {
-		boot, _ = exec.CommandContext(ctx, "/usr/sbin/sysctl", "-n", "kern.boottime").Output()
-	}
-	session := strings.TrimSpace(string(boot))
-	if account, err := user.Current(); err == nil {
-		if output, err := exec.CommandContext(ctx, "/usr/bin/who").Output(); err == nil {
-			for line := range strings.Lines(string(output)) {
-				parts := strings.Fields(line)
-				if len(parts) > 2 && parts[0] == account.Username && (parts[1] == "console" || strings.HasPrefix(parts[1], "tty")) {
-					session += "\n" + strings.TrimSpace(line)
-					break
-				}
-			}
-		}
-	}
-	if session == "" {
-		session = "unknown session"
-	}
+	session := platformLoginIdentity(ctx)
 	path := filepath.Join(filepath.Dir(a.daemonPath()), "login")
 	body, _ := os.ReadFile(path)
 	if string(body) == session {

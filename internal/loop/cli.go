@@ -52,6 +52,7 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	cleanupOldExecutable()
 	if len(args) == 0 || helpFlag(args[0]) {
 		writeHelp(stdout, "")
 		return 0

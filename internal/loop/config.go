@@ -4,16 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"math"
 	"net/url"
 	"os"
-	"os/user"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -83,34 +80,10 @@ func readYAML(root, name string, dst any) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("%s must be a regular file", path)
 	}
-	if !ownerWritable(info) {
-		return fmt.Errorf("%s must be writable only by its owner; run chmod go-w %s", path, path)
+	if !ownerWritable(info, path) {
+		return errors.New(permissionHint(path))
 	}
 	return decodeYAML(f, path, dst)
-}
-
-// ownerWritable reports whether only the current user can modify the file.
-// Group write is allowed for a user private group: a group named after the
-// user and set as their primary group, which systems with umask 002 create.
-func ownerWritable(info fs.FileInfo) bool {
-	perm := info.Mode().Perm()
-	if perm&0o002 != 0 {
-		return false
-	}
-	if perm&0o020 == 0 {
-		return true
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || int(stat.Uid) != os.Getuid() {
-		return false
-	}
-	account, err := user.Current()
-	gid := strconv.FormatUint(uint64(stat.Gid), 10)
-	if err != nil || account.Gid != gid {
-		return false
-	}
-	group, err := user.LookupGroupId(gid)
-	return err == nil && group.Name == account.Username
 }
 
 func decodeYAML(r io.Reader, path string, dst any) error {
@@ -226,6 +199,9 @@ func (j *job) validateFields() error {
 	}
 	if j.Retries < 0 {
 		return errors.New("retries must be non-negative")
+	}
+	if err := validatePlatformJob(*j); err != nil {
+		return err
 	}
 	for _, event := range j.On {
 		if event != "login" && event != "wake" {

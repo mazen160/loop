@@ -2,6 +2,7 @@ package loop
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -147,7 +148,11 @@ func (a application) upgrade(check, force bool) error {
 		fmt.Fprintf(a.stdout, "Already up to date: %s\n", version)
 		return nil
 	}
-	archiveName := fmt.Sprintf("loop_%s_%s_%s.tar.gz", latest, runtime.GOOS, runtime.GOARCH)
+	ext := "tar.gz"
+	if runtime.GOOS == "windows" {
+		ext = "zip"
+	}
+	archiveName := fmt.Sprintf("loop_%s_%s_%s.%s", latest, runtime.GOOS, runtime.GOARCH, ext)
 	archive, ok := release.asset(archiveName)
 	if !ok {
 		return fmt.Errorf("release %s has no asset %s for %s/%s", release.TagName, archiveName, runtime.GOOS, runtime.GOARCH)
@@ -197,6 +202,9 @@ func (a application) upgrade(check, force bool) error {
 }
 
 func installArchive(archive []byte, target string) error {
+	if runtime.GOOS == "windows" {
+		return installZip(archive, target)
+	}
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
 		return fmt.Errorf("read archive: %w", err)
@@ -245,7 +253,60 @@ func installArchive(archive []byte, target string) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tempName, target); err != nil {
+	if err := replaceExecutable(tempName, target); err != nil {
+		return fmt.Errorf("replace %s: %w", target, err)
+	}
+	return nil
+}
+
+func installZip(archive []byte, target string) error {
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		return fmt.Errorf("read archive: %w", err)
+	}
+	dir := filepath.Dir(target)
+	temp, err := os.CreateTemp(dir, ".loop-upgrade-*")
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w (run with permission to update it)", dir, err)
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	found := false
+	for _, file := range reader.File {
+		name := strings.ToLower(filepath.Base(file.Name))
+		if file.FileInfo().IsDir() || (name != "loop.exe" && name != "loop") || file.UncompressedSize64 > 100<<20 {
+			continue
+		}
+		src, err := file.Open()
+		if err != nil {
+			temp.Close()
+			return fmt.Errorf("read archive: %w", err)
+		}
+		_, copyErr := io.Copy(temp, io.LimitReader(src, 100<<20))
+		src.Close()
+		if copyErr != nil {
+			temp.Close()
+			return fmt.Errorf("extract loop binary: %w", copyErr)
+		}
+		found = true
+		break
+	}
+	if !found {
+		temp.Close()
+		return errors.New("release archive does not contain a loop binary")
+	}
+	if err := temp.Chmod(0o755); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := replaceExecutable(tempName, target); err != nil {
 		return fmt.Errorf("replace %s: %w", target, err)
 	}
 	return nil

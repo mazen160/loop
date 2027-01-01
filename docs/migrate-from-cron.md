@@ -1,5 +1,7 @@
 # Move off cron
 
+> Note: native Windows has no crontab; this importer targets macOS and Linux. On Windows, use Task Scheduler directly until a Task Scheduler importer exists.
+
 Loop imports your crontab and system cron files one job at a time. You can test each job before it takes over and undo the cutover later. For everything else, see the [reference](reference.md).
 
 <img src="images/migrate-from-crontab.svg" alt="loop import crontab previews three entries as Loop jobs, then one is staged, tested, switched over and enabled" width="860">

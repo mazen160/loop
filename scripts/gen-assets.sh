@@ -10,3 +10,4 @@ mkdir -p man completions
 "$bin" completion bash > completions/loop.bash
 "$bin" completion zsh > completions/_loop
 "$bin" completion fish > completions/loop.fish
+"$bin" completion powershell > completions/loop.ps1

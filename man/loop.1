@@ -82,7 +82,7 @@ Preview and stage migrations from user or system cron definitions.
 Install the embedded agent skill for coding agents.
 .TP
 .BI "loop completion " shell
-Print bash, zsh, or fish completion.
+Print bash, zsh, fish, or PowerShell completion.
 .TP
 .BR "loop upgrade [" "\\-\\-check" "] [" "\\-\\-force" "]"
 Download the latest GitHub release for this OS and architecture, verify its
@@ -167,6 +167,25 @@ and a fixed
 global and job
 .B env
 values override them.
+.SH WINDOWS
+Loop runs natively on Windows amd64 and arm64. The default shell is
+.BR cmd.exe ;
+set
+.B shell:
+to
+.B powershell.exe
+or
+.B pwsh
+for PowerShell jobs.
+.B login\-shell
+and
+.B run\-as
+are rejected. The per-user service is a Task Scheduler logon task named
+.IR LoopDaemon
+running
+.BR "loop daemon --hidden" .
+PowerShell completion is printed by
+.BR "loop completion powershell" .
 .SH FILES
 .TP
 .I ~/.loop/loops/*.yaml

@@ -193,11 +193,6 @@ func (f files) recoverPending(id string) error {
 	return f.clearPending(record)
 }
 
-func processAlive(pid int) bool {
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
-}
-
 var (
 	bootOnce  sync.Once
 	bootValue string
@@ -207,15 +202,7 @@ var (
 // mistaken for a live process.
 func bootID() string {
 	bootOnce.Do(func() {
-		var body []byte
-		if runtime.GOOS == "darwin" {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			body, _ = exec.CommandContext(ctx, "/usr/sbin/sysctl", "-n", "kern.bootsessionuuid").Output()
-		} else {
-			body, _ = os.ReadFile("/proc/sys/kernel/random/boot_id")
-		}
-		bootValue = strings.TrimSpace(string(body))
+		bootValue = platformBootID()
 	})
 	return bootValue
 }
@@ -241,17 +228,13 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 		record.ExitStatus, record.Error, record.FinishedAt = 126, err.Error(), time.Now().UTC()
 		return record, true, err
 	}
-	args := []string{"-c", j.Run}
-	if j.LoginShell {
-		args = []string{"-l", "-c", j.Run}
-	}
-	cmd := exec.Command(shell, args...)
+	cmd := exec.Command(shell, shellArgs(shell, j.Run, j.LoginShell)...)
 	cmd.Dir, cmd.Env = e.dir, envStrings(e.values)
 	cmd.SysProcAttr = e.sysProcAttr()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = stopTimeout
 
-	attempted, err := a.start(ctx, cmd, record, j.source, trigger != "once" && attempt == 1)
+	attempted, proc, err := a.start(ctx, cmd, record, j.source, trigger != "once" && attempt == 1)
 	if !attempted {
 		return runRecord{}, false, err
 	}
@@ -259,6 +242,7 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 	if err != nil {
 		record.ExitStatus = 126
 	} else {
+		defer proc.close()
 		var interrupted bool
 		runCtx := ctx
 		if timeout, _ := parseDuration(j.Timeout); timeout > 0 {
@@ -266,16 +250,10 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 			runCtx, cancel = context.WithTimeout(ctx, timeout)
 			defer cancel()
 		}
-		err, interrupted = waitCommand(runCtx, cmd)
+		err, interrupted = waitCommand(runCtx, cmd, proc)
 		record.TimedOut = interrupted && errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 		record.Interrupted = interrupted
-		record.ExitStatus = 1
-		if state := cmd.ProcessState; state != nil {
-			record.ExitStatus = state.ExitCode()
-			if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-				record.ExitStatus = 128 + int(status.Signal())
-			}
-		}
+		record.ExitStatus = exitStatus(cmd)
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			err = nil
@@ -296,25 +274,25 @@ func (a application) execute(ctx context.Context, j job, trigger string, attempt
 	return record, true, err
 }
 
-func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord, source string, scheduled bool) (bool, error) {
+func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord, source string, scheduled bool) (bool, processControl, error) {
 	lock, err := a.files.stateLock(record.JobID, "state", true)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	defer lock.Close()
 	state, err := a.files.state(record.JobID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	enabled := state.enabled()
 	if source != "" {
 		f, err := os.OpenInRoot(a.root, filepath.Join("loops", source))
 		if errors.Is(err, os.ErrNotExist) {
 			if scheduled {
-				return false, nil
+				return false, nil, nil
 			}
 		} else if err != nil {
-			return false, err
+			return false, nil, err
 		} else {
 			f.Close()
 			var current job
@@ -324,14 +302,15 @@ func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord,
 		}
 	}
 	if ctx.Err() != nil || scheduled && !enabled {
-		return false, nil
+		return false, nil, nil
 	}
 	state.Pending = &record
 	if err := writeJSON(a.files.statePath(record.JobID), state); err != nil {
-		return false, err
+		return false, nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		return true, err
+	proc, err := startProcess(cmd)
+	if err != nil {
+		return true, nil, err
 	}
 	// The command is running, so a failure to save its PID only weakens crash
 	// recovery and must not fail the run.
@@ -339,10 +318,22 @@ func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord,
 	if err := writeJSON(a.files.statePath(record.JobID), state); err != nil {
 		a.report(fmt.Errorf("save %s process ID: %w", record.JobID, err))
 	}
-	return true, nil
+	return true, proc, nil
 }
 
-func waitCommand(ctx context.Context, cmd *exec.Cmd) (error, bool) {
+func startProcess(cmd *exec.Cmd) (processControl, error) {
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	proc, err := attachProcess(cmd)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		return nil, err
+	}
+	return proc, nil
+}
+
+func waitCommand(ctx context.Context, cmd *exec.Cmd, proc processControl) (error, bool) {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 
@@ -350,17 +341,16 @@ func waitCommand(ctx context.Context, cmd *exec.Cmd) (error, bool) {
 	case err := <-done:
 		return err, false
 	case <-ctx.Done():
-		group := -cmd.Process.Pid
-		syscall.Kill(group, interruptSignal(ctx))
+		_ = proc.signal(Signal(interruptSignal(ctx)))
 		timer := time.NewTimer(stopTimeout)
 		defer timer.Stop()
 		select {
 		case err := <-done:
 			// The shell can exit before descendants that ignore the signal.
-			syscall.Kill(group, syscall.SIGKILL)
+			_ = proc.kill()
 			return err, true
 		case <-timer.C:
-			syscall.Kill(group, syscall.SIGKILL)
+			_ = proc.kill()
 			return <-done, true
 		}
 	}

@@ -89,6 +89,19 @@ Each attempt appends a record to `~/.loop/logs/<job>.jsonl` with run ID, job ID,
 
 `loop logs <job>` shows the last 20 runs, `--failed` filters failures, `--last` or `--run <id>` prints output (the short ID from the list works), `-f` follows new runs, and `loop logs daemon` reads the supervisor log. The supervisor writes `~/.loop/logs/daemon.log` (1 MiB, one rotation).
 
+## Windows
+
+Loop runs natively on Windows amd64 and arm64:
+
+- **Shells.** The default shell is `cmd.exe` (`cmd.exe /D /S /C <command>`). Set `shell: powershell.exe` or `shell: pwsh` to run a job with `-NoLogo -NoProfile -NonInteractive -Command`. `login-shell` and `run-as` are rejected at validation time.
+- **Environment.** Jobs get `HOME` and `USERPROFILE`, `USER` and `USERNAME`, `TMPDIR`, `TEMP`, and `TMP`, plus the fixed PATH rooted at `%SystemRoot%\System32`. `~` and `$HOME` expand to the user profile.
+- **Processes.** Timeouts and interrupts terminate the child's Windows Job Object, including descendants. `loop daemon --hidden` hides the console window used by Task Scheduler.
+- **Files.** Job files must be owned by the current user (or Administrators when the account is an administrator) and must not grant write access to other users. Symlinks and reparse points are rejected when Loop opens job, log, and state files.
+- **Service.** `loop service enable` registers a per-user Task Scheduler task named `LoopDaemon` (logon trigger, `loop.exe daemon --hidden`). `status`, `start`, `stop`, `restart`, `disable`, and `uninstall` map to `schtasks`. System mode is not supported on Windows.
+- **Time and events.** Timezone data is embedded (IANA names work). `on: [login]` falls back to once per boot; Windows toast notifications are not implemented, so use `notify-command` or a webhook.
+- **Upgrade and install.** Releases are `.zip` archives with `loop.exe`; `scripts/install.ps1` verifies `SHA256SUMS`, and `loop upgrade` replaces the running executable by renaming it to `loop.exe.old` and cleaning up on the next start. PowerShell completion is available with `loop completion powershell`.
+- **Cron import.** `loop import crontab` is Unix-oriented; on Windows use Task Scheduler directly until a Task Scheduler importer exists.
+
 ## Background service
 
 `loop service enable` installs the user service and starts it at login: a `LaunchAgent` (`~/Library/LaunchAgents/loop.daemon.plist`) on macOS or a user systemd unit (`~/.config/systemd/user/loop.service`) on Linux. The unit runs `loop daemon`, which supervises every enabled job, reloads changed definitions every 5 seconds, keeps the last valid version of a job with a bad edit, and shares per-job locks with `loop run` and `loop once`.
@@ -121,7 +134,7 @@ loop service restart         # start|stop|restart|install|uninstall also exist
 | `loop rm <job> [--purge]` | Remove a job; `--purge` also deletes history |
 | `loop import crontab` / `loop import cron.d` | Preview and stage cron migrations |
 | `loop skill install [--dir <dir>] [--force]` / `print` | Install the agent skill into `~/.claude/skills` and `~/.agents/skills` |
-| `loop completion <bash|zsh|fish>` | Print shell completion |
+| `loop completion <bash|zsh|fish|powershell>` | Print shell completion |
 | `loop upgrade [--check] [--force]` | Download the latest release, verify its SHA-256 against `SHA256SUMS`, and replace the running binary |
 | `loop man` | Print the loop(1) manual page roff source |
 | `loop version` | Print version and commit |

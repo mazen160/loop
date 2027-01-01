@@ -20,17 +20,22 @@ import (
 const serviceMarker = "Managed by Loop"
 
 type serviceManager struct {
-	platform, binary, path, domain string
-	call                           func(context.Context, string, ...string) ([]byte, error)
+	platform, binary, path, domain, user string
+	call                                 func(context.Context, string, ...string) ([]byte, error)
 }
 
 func (a application) manager(platform, binary string) serviceManager {
-	s := serviceManager{platform: platform, binary: binary, domain: "gui/" + strconv.Itoa(os.Getuid())}
+	s := serviceManager{platform: platform, binary: binary, user: a.account()}
 	if platform == "darwin" {
+		s.domain = "gui/" + strconv.Itoa(os.Getuid())
 		s.path = filepath.Join(a.home, "Library", "LaunchAgents", "loop.daemon.plist")
 	}
 	if platform == "linux" {
 		s.path = filepath.Join(a.home, ".config", "systemd", "user", "loop.service")
+	}
+	if platform == "windows" {
+		s.path = filepath.Join(a.home, ".loop", "loop-task.xml")
+		s.domain = "LoopDaemon"
 	}
 	s.call = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
@@ -41,6 +46,50 @@ func (a application) manager(platform, binary string) serviceManager {
 }
 
 func (s serviceManager) unit() string {
+	if s.platform == "windows" {
+		user := s.user
+		if user == "" {
+			user = "current user"
+		}
+		return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Managed by Loop -->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Loop user scheduler</Description></RegistrationInfo>
+  <Triggers>
+    <LogonTrigger><Enabled>true</Enabled><UserId>%s</UserId></LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>%s</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>%s</Command>
+      <Arguments>daemon --hidden</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+`, html.EscapeString(user), html.EscapeString(user), html.EscapeString(s.binary))
+	}
 	if s.platform == "darwin" {
 		return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!-- Managed by Loop -->
@@ -99,6 +148,12 @@ func (s serviceManager) invoke(ctx context.Context, name string, args ...string)
 }
 
 func (s serviceManager) nativeState(ctx context.Context) (loaded bool, pid int, err error) {
+	if s.platform == "windows" {
+		if _, err := s.call(ctx, "schtasks", "/Query", "/TN", s.domain, "/XML"); err != nil {
+			return false, 0, nil
+		}
+		return true, 0, nil
+	}
 	if s.platform == "darwin" {
 		body, err := s.call(ctx, "launchctl", "print", s.domain+"/loop.daemon")
 		if err != nil {
@@ -134,6 +189,14 @@ func (s serviceManager) nativeState(ctx context.Context) (loaded bool, pid int, 
 // startsAtLogin reports whether the service manager will start Loop at login:
 // launchctl disable and systemctl --user disable both turn that off.
 func (s serviceManager) startsAtLogin(ctx context.Context) (bool, error) {
+	if s.platform == "windows" {
+		body, err := s.call(ctx, "schtasks", "/Query", "/TN", s.domain, "/XML")
+		if err != nil {
+			return false, nil
+		}
+		lower := strings.ToLower(string(body))
+		return !strings.Contains(lower, "<enabled>false</enabled>"), nil
+	}
 	if s.platform == "darwin" {
 		body, err := s.call(ctx, "launchctl", "print-disabled", s.domain)
 		if err != nil {
@@ -195,6 +258,9 @@ func (a application) service(ctx context.Context, s serviceManager, action strin
 		if err != nil {
 			return err
 		}
+		if s.platform == "windows" && pid == 0 && info.PID > 0 {
+			pid = info.PID
+		}
 		heartbeat := "-"
 		if pid != 0 && info.PID == pid && !info.Heartbeat.IsZero() {
 			heartbeat = time.Since(info.Heartbeat).Round(time.Second).String() + " ago"
@@ -254,6 +320,9 @@ func (a application) service(ctx context.Context, s serviceManager, action strin
 	if installing {
 		return a.installService(ctx, s, loaded, body)
 	}
+	if s.platform == "windows" {
+		return a.windowsServiceAction(ctx, s, action)
+	}
 	if s.platform == "darwin" {
 		target := s.domain + "/loop.daemon"
 		switch action {
@@ -303,12 +372,59 @@ func (a application) service(ctx context.Context, s serviceManager, action strin
 	return nil
 }
 
+func (a application) windowsServiceAction(ctx context.Context, s serviceManager, action string) error {
+	switch action {
+	case "disable":
+		if err := s.invoke(ctx, "schtasks", "/Change", "/TN", s.domain, "/DISABLE"); err != nil {
+			return err
+		}
+		_ = s.invoke(ctx, "schtasks", "/End", "/TN", s.domain)
+		return nil
+	case "start":
+		return s.invoke(ctx, "schtasks", "/Run", "/TN", s.domain)
+	case "stop":
+		return s.invoke(ctx, "schtasks", "/End", "/TN", s.domain)
+	case "restart":
+		_ = s.invoke(ctx, "schtasks", "/End", "/TN", s.domain)
+		return s.invoke(ctx, "schtasks", "/Run", "/TN", s.domain)
+	case "uninstall":
+		_ = s.invoke(ctx, "schtasks", "/End", "/TN", s.domain)
+		if err := s.invoke(ctx, "schtasks", "/Delete", "/TN", s.domain, "/F"); err != nil {
+			return err
+		}
+		return os.Remove(s.path)
+	}
+	return fmt.Errorf("unsupported service action %q", action)
+}
+
 func (a application) installService(ctx context.Context, s serviceManager, loaded bool, previous []byte) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
 	write := func(body []byte) error {
 		return replaceFile(s.path, func(w io.Writer) error { _, err := w.Write(body); return err })
+	}
+	if s.platform == "windows" {
+		if err := write([]byte(s.unit())); err != nil {
+			return err
+		}
+		err := s.invoke(ctx, "schtasks", "/Create", "/TN", s.domain, "/XML", s.path, "/F")
+		if err == nil {
+			err = s.invoke(ctx, "schtasks", "/Run", "/TN", s.domain)
+		}
+		if err != nil {
+			if previous == nil {
+				_ = s.invoke(ctx, "schtasks", "/Delete", "/TN", s.domain, "/F")
+				return errors.Join(err, os.Remove(s.path))
+			}
+			var restoreErr error
+			if restoreErr = write(previous); restoreErr == nil {
+				restoreErr = s.invoke(ctx, "schtasks", "/Create", "/TN", s.domain, "/XML", s.path, "/F")
+			}
+			return errors.Join(err, restoreErr)
+		}
+		fmt.Fprintln(a.stdout, s.path)
+		return nil
 	}
 	if err := write([]byte(s.unit())); err != nil {
 		return err

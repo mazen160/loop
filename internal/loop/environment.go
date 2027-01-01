@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 var homeVariable = regexp.MustCompile(`\$\{HOME\}|\$HOME($|[^A-Za-z0-9_])`)
@@ -72,6 +71,9 @@ func (a application) identityFor(j job) (runIdentity, error) {
 	if j.RunAs == "" {
 		return a.defaultIdentity(), nil
 	}
+	if !platformSupportsRunAs() {
+		return runIdentity{}, errors.New("run-as is not supported on this platform")
+	}
 	if !a.system {
 		return runIdentity{}, errors.New("run-as requires system mode")
 	}
@@ -112,26 +114,15 @@ func (a application) identityFor(j job) (runIdentity, error) {
 	}, nil
 }
 
-func (e jobEnvironment) sysProcAttr() *syscall.SysProcAttr {
-	attr := &syscall.SysProcAttr{Setpgid: true}
-	if e.identity.drop {
-		attr.Credential = &syscall.Credential{Uid: e.identity.uid, Gid: e.identity.gid, Groups: e.identity.groups}
-	}
-	return attr
-}
-
 func (a application) environment(j job) (jobEnvironment, error) {
 	identity, err := a.identityFor(j)
 	if err != nil {
 		return jobEnvironment{}, err
 	}
-	path := "/usr/local/bin:/usr/bin:/bin"
-	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		path = "/opt/homebrew/bin:" + path
-	}
+	path := defaultPath()
 	shell := j.Shell
 	if shell == "" {
-		shell = "/bin/bash"
+		shell = defaultShell()
 	}
 	shell = expandHome(shell, identity.home)
 	dir := expandHome(j.Workdir, identity.home)
@@ -147,6 +138,7 @@ func (a application) environment(j job) (jobEnvironment, error) {
 			values[name] = expandHome(value, identity.home)
 		}
 	}
+	addPlatformEnv(values)
 	return jobEnvironment{dir, shell, values, identity}, nil
 }
 
@@ -163,19 +155,54 @@ func envStrings(values map[string]string) []string {
 }
 
 func (e jobEnvironment) shellPath() (string, error) {
-	if filepath.IsAbs(e.shell) {
-		return e.shell, nil
+	exts := executableExtensions()
+	if platformIsAbsShell(e.shell) {
+		if runtime.GOOS != "windows" {
+			return e.shell, nil
+		}
+		candidates := []string{e.shell}
+		if filepath.Ext(e.shell) == "" {
+			for _, ext := range exts[1:] {
+				candidates = append(candidates, e.shell+ext)
+			}
+		}
+		for _, candidate := range candidates {
+			if info, err := os.Stat(candidate); err == nil && isExecutableFile(info) {
+				return candidate, nil
+			}
+		}
+		return "", fmt.Errorf("shell %q not found or not executable", e.shell)
 	}
-	if strings.ContainsRune(e.shell, filepath.Separator) {
-		return filepath.Join(e.dir, e.shell), nil
+	if strings.ContainsAny(e.shell, `/\`) {
+		joined := filepath.Join(e.dir, e.shell)
+		if runtime.GOOS != "windows" {
+			return joined, nil
+		}
+		candidates := []string{joined}
+		if filepath.Ext(joined) == "" {
+			for _, ext := range exts[1:] {
+				candidates = append(candidates, joined+ext)
+			}
+		}
+		for _, candidate := range candidates {
+			if info, err := os.Stat(candidate); err == nil && isExecutableFile(info) {
+				return candidate, nil
+			}
+		}
+		return "", fmt.Errorf("shell %q not found on job PATH", e.shell)
 	}
-	for _, directory := range filepath.SplitList(e.values["PATH"]) {
+	for _, directory := range strings.Split(e.values["PATH"], platformPathSeparator()) {
+		if directory == "" {
+			continue
+		}
 		if !filepath.IsAbs(directory) {
 			directory = filepath.Join(e.dir, directory)
 		}
-		path := filepath.Join(directory, e.shell)
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
-			return path, nil
+		for _, ext := range exts {
+			path := filepath.Join(directory, e.shell+ext)
+			if info, err := os.Stat(path); err == nil && isExecutableFile(info) {
+				return path, nil
+			}
 		}
 	}
 	return "", fmt.Errorf("shell %q not found on job PATH", e.shell)

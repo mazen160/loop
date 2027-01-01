@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -26,35 +25,28 @@ func acquire(path string, wait bool) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	f, err := openNoFollow(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
-	}
-	mode := syscall.LOCK_EX
-	if !wait {
-		mode |= syscall.LOCK_NB
 	}
 	// lockHeld probes by taking a lock for an instant, so a non-blocking
 	// caller retries briefly before reporting the lock as busy.
 	deadline := time.Now().Add(busyRetry)
 	for {
-		err = syscall.Flock(int(f.Fd()), mode)
-		if errors.Is(err, syscall.EINTR) {
-			continue
+		locked, err := tryLockFile(f)
+		if err != nil {
+			f.Close()
+			return nil, fmt.Errorf("lock %s: %w", path, err)
 		}
-		if wait || !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
-			break
+		if locked {
+			return f, nil
+		}
+		if !wait && time.Now().After(deadline) {
+			f.Close()
+			return nil, errBusy
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if err != nil {
-		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errBusy
-		}
-		return nil, fmt.Errorf("lock %s: %w", path, err)
-	}
-	return f, nil
 }
 
 func (f files) stateLock(id, purpose string, wait bool) (*os.File, error) {
@@ -103,7 +95,7 @@ func (a application) jobEnabled(j job) (bool, error) {
 }
 
 func readJSON(path string, dst any) error {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	file, err := openNoFollow(path, os.O_RDONLY, 0)
 	if err != nil {
 		return err
 	}
@@ -166,7 +158,7 @@ func replaceFile(path string, write func(io.Writer) error) error {
 	if err := errors.Join(writeErr, temp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), path)
+	return renameReplace(temp.Name(), path)
 }
 
 type runRecord struct {
@@ -212,7 +204,7 @@ func (f files) append(record runRecord) error {
 	}
 	defer lock.Close()
 
-	log, err := os.OpenFile(f.logPath(record.JobID), os.O_CREATE|os.O_RDWR|os.O_APPEND|syscall.O_NOFOLLOW, 0o600)
+	log, err := openNoFollow(f.logPath(record.JobID), os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -266,7 +258,7 @@ func (f files) pruneHistory(id string, historyCutoff, outputCutoff time.Time) er
 	defer lock.Close()
 
 	path := f.logPath(id)
-	log, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	log, err := openNoFollow(path, os.O_RDONLY, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
