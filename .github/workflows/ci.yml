@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $loopHome = Join-Path $env:RUNNER_TEMP 'loop-smoke'
+          $loopHome = Join-Path ([IO.Path]::GetTempPath()) ('loop-smoke-' + [guid]::NewGuid().ToString('N'))
           New-Item -ItemType Directory -Path $loopHome -Force | Out-Null
           $env:HOME = $loopHome
           $env:USERPROFILE = $loopHome
