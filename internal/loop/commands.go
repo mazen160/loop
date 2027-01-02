@@ -222,7 +222,8 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 	case "upgrade":
 		flags := commandFlags(name)
 		check := flags.Bool("check", false, "only report whether an update is available")
-		force := flags.Bool("force", false, "reinstall the latest release")
+		force := flags.Bool("force", false, "reinstall the latest release or override package-manager detection")
+		rollback := flags.Bool("rollback", false, "restore the previous binary backup")
 		targets, err := options(flags, args)
 		if err != nil {
 			return 2, err
@@ -230,7 +231,10 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 		if len(targets) != 0 {
 			return 2, fmt.Errorf("%w: upgrade takes no arguments", errUsage)
 		}
-		return 0, a.upgrade(*check, *force)
+		if *rollback && *check {
+			return 2, fmt.Errorf("%w: use either --check or --rollback", errUsage)
+		}
+		return 0, a.upgrade(ctx, *check, *force, *rollback)
 	case "man":
 		if len(args) != 0 {
 			return 2, fmt.Errorf("%w: man takes no arguments", errUsage)
@@ -241,7 +245,7 @@ func (a application) runRoadmap(ctx context.Context, args []string) (int, error)
 		if len(args) != 0 {
 			return 2, fmt.Errorf("%w: version takes no arguments", errUsage)
 		}
-		fmt.Fprintf(a.stdout, "loop %s (%s)\n", version, versionCommit())
+		fmt.Fprintf(a.stdout, "loop %s (%s)\n", buildVersion(), versionCommit())
 		return 0, nil
 	}
 	return 2, errors.New("unknown command")

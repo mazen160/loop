@@ -171,7 +171,7 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 	a.supervising = true
 	a.daemonLog = &daemonLog{path: filepath.Join(a.files.logDir, "daemon.log")}
 	a.daemonLog.print("started")
-	info := daemonInfo{PID: os.Getpid(), Version: version, Started: time.Now().UTC()}
+	info := daemonInfo{PID: os.Getpid(), Version: buildVersion(), Started: time.Now().UTC()}
 	workers := make(map[string]*worker)
 	ctx, cancel := context.WithCancel(ctx)
 	defer func() {
@@ -202,7 +202,13 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 			return err
 		}
 		deps := dependencyErrors(entries)
-		seen, usedIDs := make(map[string]bool), make(map[string]string)
+		idFiles := make(map[string][]string)
+		for _, entry := range entries {
+			if entry.err == nil {
+				idFiles[entry.job.ID] = append(idFiles[entry.job.ID], entry.name)
+			}
+		}
+		seen := make(map[string]bool)
 		for key, w := range workers {
 			select {
 			case <-w.done:
@@ -218,30 +224,42 @@ func (a application) daemon(ctx context.Context, poll time.Duration) error {
 				a.keepPrevious(w, wake)
 				continue
 			}
+			if err := a.files.recoverIntent(j.ID); err != nil {
+				seen[name], problems[name] = true, err.Error()
+				a.keepPrevious(w, wake)
+				continue
+			}
 			if depErr := deps[name]; depErr != "" {
 				seen[name], problems[name] = true, depErr
 				a.keepPrevious(w, wake)
 				continue
 			}
-			if !j.hasTrigger() {
-				continue
-			}
-			seen[name] = true
-			if other, duplicate := usedIDs[j.ID]; duplicate {
+			if others := idFiles[j.ID]; len(others) > 1 {
+				seen[name] = true
+				other := "another file"
+				for _, candidate := range others {
+					if candidate != name {
+						other = candidate
+						break
+					}
+				}
 				problems[name] = fmt.Sprintf("job ID %s is also defined in %s", j.ID, other)
 				if w != nil {
 					w.retire()
 				}
 				continue
 			}
-			usedIDs[j.ID] = name
+			if !j.hasTrigger() {
+				continue
+			}
+			seen[name] = true
 			spec, err := j.timing(current.zone, false)
 			if err != nil {
 				problems[name] = err.Error()
 				a.keepPrevious(w, wake)
 				continue
 			}
-			enabled, err := a.jobEnabled(j)
+			enabled, err := a.syncJobEnabled(j)
 			if err != nil {
 				problems[name] = err.Error()
 				if w != nil {

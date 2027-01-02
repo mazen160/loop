@@ -392,3 +392,16 @@ func editorCommand(ctx context.Context, editor, path string) *exec.Cmd {
 }
 
 func exampleHomeCommand() string { return `'dir "%USERPROFILE%"'` }
+
+func platformPackageManager(path string) string {
+	lower := strings.ToLower(path)
+	switch {
+	case strings.Contains(lower, `\scoop\apps\`):
+		return "Scoop"
+	case strings.Contains(lower, `\programdata\chocolatey\`):
+		return "Chocolatey"
+	case strings.Contains(lower, `\program files\`) || strings.Contains(lower, `\program files (x86)\`):
+		return "Windows installer"
+	}
+	return ""
+}

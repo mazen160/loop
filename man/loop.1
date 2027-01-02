@@ -186,6 +186,14 @@ running
 .BR "loop daemon --hidden" .
 PowerShell completion is printed by
 .BR "loop completion powershell" .
+.SH ALPINE LINUX
+The apk package depends on bash and falls back to
+.B /bin/sh
+when bash is unavailable. Alpine has no systemd, so
+.B loop service
+reports that the user service manager is unavailable; run
+.B loop daemon
+under your own user supervisor instead.
 .SH FILES
 .TP
 .I ~/.loop/loops/*.yaml

@@ -99,6 +99,32 @@ func (a application) addJob(args []string) error {
 	return nil
 }
 
+// setEnabledYAML edits or appends the top-level enabled field while preserving
+// the rest of the job file, including comments.
+func setEnabledYAML(body []byte, enabled bool) ([]byte, error) {
+	lines := strings.Split(string(body), "\n")
+	value := "enabled: false"
+	if enabled {
+		value = "enabled: true"
+	}
+	found := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "enabled:") {
+			lines[i] = value
+			found = true
+			break
+		}
+	}
+	if !found {
+		if len(lines) > 0 && lines[len(lines)-1] == "" {
+			lines = append(lines[:len(lines)-1], value, "")
+		} else {
+			lines = append(lines, value)
+		}
+	}
+	return []byte(strings.Join(lines, "\n")), nil
+}
+
 // updateJobEnabled writes the declarative enabled field into the job file,
 // preserving the rest of the file, and mirrors it into the state file for older
 // tools and locks.
@@ -122,27 +148,10 @@ func (a application) updateJobEnabled(target string, enabled bool) error {
 	if readErr != nil {
 		return readErr
 	}
-	lines := strings.Split(string(body), "\n")
-	value := "enabled: false"
-	if enabled {
-		value = "enabled: true"
+	updated, err := setEnabledYAML(body, enabled)
+	if err != nil {
+		return err
 	}
-	found := false
-	for i, line := range lines {
-		if strings.HasPrefix(line, "enabled:") {
-			lines[i] = value
-			found = true
-			break
-		}
-	}
-	if !found {
-		if len(lines) > 0 && lines[len(lines)-1] == "" {
-			lines = append(lines[:len(lines)-1], value, "")
-		} else {
-			lines = append(lines, value)
-		}
-	}
-	updated := []byte(strings.Join(lines, "\n"))
 	var check job
 	if err := decodeYAML(bytes.NewReader(updated), filepath.Join(a.root, rel), &check); err != nil {
 		return err

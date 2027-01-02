@@ -174,7 +174,14 @@ func (e jobEnvironment) sysProcAttr() *syscall.SysProcAttr {
 func platformSupportsRunAs() bool     { return true }
 func validatePlatformJob(j job) error { return nil }
 
-func defaultShell() string { return "/bin/bash" }
+func defaultShell() string {
+	if runtime.GOOS == "linux" {
+		if info, err := os.Stat("/bin/bash"); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+			return "/bin/sh"
+		}
+	}
+	return "/bin/bash"
+}
 
 func shellArgs(shell, command string, login bool) []string {
 	if login {
@@ -208,3 +215,42 @@ func editorCommand(ctx context.Context, editor, path string) *exec.Cmd {
 }
 
 func exampleHomeCommand() string { return `'ls -ah1l "$HOME"` + "'" }
+
+func platformPackageManager(path string) string {
+	resolved := path
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		resolved = real
+	}
+	if strings.Contains(resolved, "/Cellar/") {
+		return "Homebrew"
+	}
+	if strings.HasPrefix(resolved, "/nix/store/") {
+		return "Nix"
+	}
+	tools := []struct {
+		name, label string
+		args        func(string) []string
+	}{
+		{"dpkg-query", "dpkg", func(p string) []string { return []string{"-S", p} }},
+		{"rpm", "rpm", func(p string) []string { return []string{"-qf", p} }},
+		{"apk", "apk", func(p string) []string { return []string{"info", "--who-owns", p} }},
+	}
+	for _, tool := range tools {
+		toolPath, err := exec.LookPath(tool.name)
+		if err != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		checkErr := exec.CommandContext(ctx, toolPath, tool.args(resolved)...).Run()
+		cancel()
+		if checkErr == nil {
+			return tool.label
+		}
+	}
+	for _, dir := range []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/lib", "/lib"} {
+		if resolved == dir || strings.HasPrefix(resolved, dir+"/") {
+			return "system package manager"
+		}
+	}
+	return ""
+}

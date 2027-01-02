@@ -285,6 +285,7 @@ func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord,
 		return false, nil, err
 	}
 	enabled := state.enabled()
+	stateDirty := false
 	if source != "" {
 		f, err := os.OpenInRoot(a.root, filepath.Join("loops", source))
 		if errors.Is(err, os.ErrNotExist) {
@@ -297,14 +298,28 @@ func (a application) start(ctx context.Context, cmd *exec.Cmd, record runRecord,
 			f.Close()
 			var current job
 			if readYAML(a.root, filepath.Join("loops", source), &current) == nil && current.Enabled != nil {
-				enabled = *current.Enabled
+				want := *current.Enabled
+				if want != state.enabled() {
+					if want && !state.enabled() {
+						state.EnabledAt = time.Now().UTC()
+					}
+					state.Enabled = boolPtr(want)
+					stateDirty = true
+				}
+				enabled = want
 			}
 		}
 	}
 	if ctx.Err() != nil || scheduled && !enabled {
+		if stateDirty {
+			if err := writeJSON(a.files.statePath(record.JobID), state); err != nil {
+				return false, nil, err
+			}
+		}
 		return false, nil, nil
 	}
 	state.Pending = &record
+	state.Intent = nil
 	if err := writeJSON(a.files.statePath(record.JobID), state); err != nil {
 		return false, nil, err
 	}

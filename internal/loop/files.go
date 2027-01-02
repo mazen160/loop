@@ -53,15 +53,23 @@ func (f files) stateLock(id, purpose string, wait bool) (*os.File, error) {
 	return acquire(filepath.Join(f.stateDir, id+"."+purpose+".lock"), wait)
 }
 
+type scheduleIntent struct {
+	RunID      string    `json:"run_id"`
+	Trigger    string    `json:"trigger"`
+	Due        time.Time `json:"due"`
+	RecordedAt time.Time `json:"recorded_at"`
+}
+
 type jobState struct {
-	Enabled         *bool      `json:"enabled,omitempty"`
-	LastScheduledAt time.Time  `json:"last_scheduled_at,omitzero"`
-	EnabledAt       time.Time  `json:"enabled_at,omitzero"`
-	Schedule        string     `json:"schedule,omitempty"`
-	Pending         *runRecord `json:"pending,omitempty"`
-	PendingPID      int        `json:"pending_pid,omitempty"`
-	PendingBoot     string     `json:"pending_boot,omitempty"`
-	Source          string     `json:"source,omitempty"`
+	Enabled         *bool           `json:"enabled,omitempty"`
+	LastScheduledAt time.Time       `json:"last_scheduled_at,omitzero"`
+	EnabledAt       time.Time       `json:"enabled_at,omitzero"`
+	Schedule        string          `json:"schedule,omitempty"`
+	Pending         *runRecord      `json:"pending,omitempty"`
+	PendingPID      int             `json:"pending_pid,omitempty"`
+	PendingBoot     string          `json:"pending_boot,omitempty"`
+	Intent          *scheduleIntent `json:"intent,omitempty"`
+	Source          string          `json:"source,omitempty"`
 }
 
 func (f files) statePath(id string) string { return filepath.Join(f.stateDir, id+".json") }
@@ -92,6 +100,98 @@ func (a application) jobEnabled(j job) (bool, error) {
 		return *j.Enabled, nil
 	}
 	return a.files.enabled(j.ID)
+}
+
+// syncJobEnabled mirrors YAML declared enablement into state, recording
+// EnabledAt on the disabled -> enabled transition so paused periods are not
+// replayed as missed occurrences.
+func (a application) syncJobEnabled(j job) (bool, error) {
+	if j.Enabled == nil {
+		return a.files.enabled(j.ID)
+	}
+	return a.files.syncDeclaredEnabled(j.ID, *j.Enabled)
+}
+
+func (f files) syncDeclaredEnabled(id string, declared bool) (bool, error) {
+	lock, err := f.stateLock(id, "state", true)
+	if err != nil {
+		return false, err
+	}
+	defer lock.Close()
+	state, err := f.state(id)
+	if err != nil {
+		return false, err
+	}
+	if state.Enabled != nil && *state.Enabled == declared {
+		return declared, nil
+	}
+	if declared && !state.enabled() {
+		state.EnabledAt = time.Now().UTC()
+	}
+	state.Enabled = &declared
+	return declared, writeJSON(f.statePath(id), state)
+}
+
+// recordIntent atomically persists both the schedule cursor and the intent to
+// run an occurrence. A crash between this write and process start is recovered
+// as an explicit unknown record instead of silently losing the run.
+func (f files) recordIntent(id, signature string, due time.Time, trigger string) error {
+	return f.updateState(id, func(state *jobState) error {
+		state.LastScheduledAt, state.Schedule = due.UTC(), signature
+		now := time.Now().UTC()
+		state.Intent = &scheduleIntent{RunID: newRunID(now), Trigger: trigger, Due: due.UTC(), RecordedAt: now}
+		return nil
+	})
+}
+
+func (f files) clearIntent(id string) error {
+	lock, err := f.stateLock(id, "state", true)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	state, err := f.state(id)
+	if err != nil || state.Intent == nil {
+		return err
+	}
+	state.Intent = nil
+	return writeJSON(f.statePath(id), state)
+}
+
+func (f files) recoverIntent(id string) error {
+	lock, err := f.stateLock(id, "state", true)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	state, err := f.state(id)
+	if err != nil || state.Intent == nil {
+		return err
+	}
+	intent := *state.Intent
+	found := false
+	if err := f.recent(id, func(r runRecord) bool {
+		if r.RunID == intent.RunID {
+			found = true
+			return false
+		}
+		return true
+	}); err != nil {
+		return err
+	}
+	if !found {
+		now := time.Now().UTC()
+		record := runRecord{
+			JobID: id, RunID: intent.RunID, Trigger: intent.Trigger, Result: "unknown",
+			Error:     "scheduler stopped after recording an occurrence but before starting it",
+			StartedAt: intent.RecordedAt, FinishedAt: now,
+		}
+		if err := f.append(record); err != nil {
+			return err
+		}
+	}
+	state.Intent = nil
+	return writeJSON(f.statePath(id), state)
 }
 
 func readJSON(path string, dst any) error {

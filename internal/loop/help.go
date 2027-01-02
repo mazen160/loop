@@ -32,7 +32,7 @@ func writeHelp(w io.Writer, topic string) bool {
 	case "":
 		st := styleFor(w)
 		fmt.Fprint(w, st.paint("1;36", logo))
-		fmt.Fprintf(w, "\n  %s  %s\n", st.bold("Local jobs, on demand or on a schedule."), st.dim(version))
+		fmt.Fprintf(w, "\n  %s  %s\n", st.bold("Local jobs, on demand or on a schedule."), st.dim(buildVersion()))
 		fmt.Fprint(w, paintOverview(st, overview))
 	case "run":
 		fmt.Fprint(w, `loop run [-once] <target>
@@ -221,16 +221,22 @@ loop skill print
 	"version": `loop version
 
   Print the version and commit. loop --version and loop -v do the same.`,
-	"upgrade": `loop upgrade [--check] [--force]
+	"upgrade": `loop upgrade [--check] [--rollback] [--force]
 
   Download the latest release for this OS and architecture, verify its
-  SHA-256 checksum against SHA256SUMS, and replace the running binary.
+  SHA-256 checksum against SHA256SUMS, back up and replace the running binary,
+  and restart the managed service when one is installed. Package-managed
+  installs (dpkg, rpm, apk, Homebrew, Nix, Scoop, system directories) are
+  refused unless --force is passed. go install builds report their module
+  version.
 
-  --check  Only report whether an update is available
-  --force  Reinstall even if the current version is the latest
+  --check     Only report whether an update is available
+  --rollback  Restore the previous binary backup
+  --force     Reinstall even if current, or override package-manager detection
 
   loop upgrade --check
-  loop upgrade`,
+  loop upgrade
+  loop upgrade --rollback`,
 	"man": `loop man
 
   Print the loop(1) manual page source in roff format.`,
@@ -263,7 +269,7 @@ const overview = `
     loop import cron.d              Preview migration from /etc/cron.d and friends
     loop skill install              Teach Claude Code, Codex, and other agents Loop
     loop completion <shell>         Generate shell completion
-    loop upgrade [--check]          Update the binary from the latest release
+    loop upgrade [--check|--rollback] Update the binary or restore the backup
     loop man                        Print the manual page source
     loop version                    Show version and commit
 

@@ -52,7 +52,8 @@ Other options:
 ```sh
 go install github.com/mazen160/loop/cmd/loop@latest  # Go 1.26+
 loop upgrade --check                                # see if a newer release exists
-loop upgrade                                        # verify and replace the binary
+loop upgrade                                        # verify, back up, replace, and restart the service
+loop upgrade --rollback                             # restore the previous binary
 ```
 
 Prebuilt archives for macOS, Linux, and Windows (amd64 and arm64), plus deb, rpm and apk packages with a man page and shell completions, are on the [releases page](https://github.com/mazen160/loop/releases). To build from a checkout, run `go build -o bin/loop ./cmd/loop`; `loop man` prints the manual page source.

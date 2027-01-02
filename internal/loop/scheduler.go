@@ -87,6 +87,9 @@ func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struc
 		if err := a.files.recoverPending(j.ID); err != nil && !errors.Is(err, errBusy) {
 			a.report(err)
 		}
+		if err := a.files.recoverIntent(j.ID); err != nil {
+			a.report(err)
+		}
 		runLock.Close()
 	} else if !errors.Is(err, errBusy) {
 		return err
@@ -105,7 +108,7 @@ func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struc
 		now := time.Now()
 		if state.Schedule == signature && !state.LastScheduledAt.IsZero() {
 			runner.Next = spec.next(state.LastScheduledAt, now)
-			enabled, enabledErr := a.jobEnabled(j)
+			enabled, enabledErr := a.syncJobEnabled(j)
 			if enabledErr != nil {
 				return enabledErr
 			}
@@ -191,7 +194,7 @@ func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struc
 					runner.Next = a.resumeAfterGap(ctx, stopCtx, j, spec, signature, due, now)
 					break
 				}
-				if err := a.recordCursor(j.ID, signature, due); err != nil {
+				if err := a.files.recordIntent(j.ID, signature, due, "schedule"); err != nil {
 					a.report(err)
 				} else {
 					if a.needsReady(j) {
@@ -201,6 +204,9 @@ func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struc
 						if err := a.files.append(runRecord{JobID: j.ID, RunID: newRunID(now), Trigger: "schedule", Result: "skipped", Error: "needs not satisfied", StartedAt: now, FinishedAt: now}); err != nil {
 							a.report(err)
 						}
+					}
+					if err := a.files.clearIntent(j.ID); err != nil {
+						a.report(err)
 					}
 					if ctx.Err() == nil {
 						if _, err := a.handleGapWithStop(ctx, stopCtx, j, spec, signature, due, time.Now(), "skipped"); err != nil {
@@ -217,6 +223,8 @@ func (a application) scheduleJob(ctx, stopCtx context.Context, stop <-chan struc
 		save()
 	}
 }
+
+const maxMissedOccurrences = 10000
 
 // recheckEvery bounds each timer. Timers follow the monotonic clock, which
 // stops while the machine sleeps, so one long timer can fire well after its
@@ -259,8 +267,15 @@ func missedOccurrences(spec timing, after, before time.Time) (int, time.Time, ti
 		return int(steps) + 1, first, first.Add(steps * spec.interval)
 	}
 	count, last := 0, time.Time{}
-	for next := first; !next.IsZero() && next.Before(before); next = spec.next(next, next) {
+	for next := first; !next.IsZero() && next.Before(before); {
 		count, last = count+1, next
+		if count >= maxMissedOccurrences {
+			// Bound work on very long gaps; move the cursor near the gap end so
+			// subsequent passes do not rescan millions of occurrences.
+			last = before.Add(-time.Nanosecond)
+			break
+		}
+		next = spec.next(next, next)
 	}
 	return count, first, last
 }

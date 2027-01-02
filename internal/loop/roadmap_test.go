@@ -363,7 +363,10 @@ func TestCrontabPreviewCutoverAndRestore(t *testing.T) {
 		t.Fatalf("restore: %s", current)
 	}
 	if enabled, err := a.files.enabled(id); err != nil || enabled {
-		t.Fatal("rollback left Loop enabled")
+		t.Fatal("rollback left Loop enabled in state")
+	}
+	if enabled, err := a.jobEnabled(mustLoadJob(t, a, id)); err != nil || enabled {
+		t.Fatalf("rollback left Loop enabled in YAML: %t %v", enabled, err)
 	}
 }
 

@@ -244,6 +244,11 @@ func (a application) service(ctx context.Context, s serviceManager, action strin
 	if s.path == "" {
 		return fmt.Errorf("per-user service is unsupported on %s; use loop daemon", s.platform)
 	}
+	if s.platform == "linux" {
+		if _, err := s.call(ctx, "systemctl", "--user", "show-environment"); err != nil {
+			return fmt.Errorf("user systemd is not available on this system (Alpine/OpenRC and minimal containers often lack it); run loop daemon under your own user supervisor: %w", err)
+		}
+	}
 	body, readErr := os.ReadFile(s.path)
 	exists := readErr == nil
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
@@ -395,6 +400,18 @@ func (a application) windowsServiceAction(ctx context.Context, s serviceManager,
 		return os.Remove(s.path)
 	}
 	return fmt.Errorf("unsupported service action %q", action)
+}
+
+func (s serviceManager) restart(ctx context.Context) error {
+	switch s.platform {
+	case "windows":
+		_ = s.invoke(ctx, "schtasks", "/End", "/TN", s.domain)
+		return s.invoke(ctx, "schtasks", "/Run", "/TN", s.domain)
+	case "darwin":
+		return s.invoke(ctx, "launchctl", "kickstart", "-k", s.domain+"/loop.daemon")
+	default:
+		return s.invoke(ctx, "systemctl", "--user", "restart", "loop.service")
+	}
 }
 
 func (a application) installService(ctx context.Context, s serviceManager, loaded bool, previous []byte) error {

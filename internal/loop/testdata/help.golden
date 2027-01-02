@@ -32,7 +32,7 @@
     loop import cron.d              Preview migration from /etc/cron.d and friends
     loop skill install              Teach Claude Code, Codex, and other agents Loop
     loop completion <shell>         Generate shell completion
-    loop upgrade [--check]          Update the binary from the latest release
+    loop upgrade [--check|--rollback] Update the binary or restore the backup
     loop man                        Print the manual page source
     loop version                    Show version and commit
 

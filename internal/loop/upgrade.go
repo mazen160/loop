@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -92,7 +93,7 @@ func fetchBytes(url string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "loop/"+version)
+	req.Header.Set("User-Agent", "loop/"+buildVersion())
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -111,7 +112,19 @@ func fetchBytes(url string, limit int64) ([]byte, error) {
 	return body, nil
 }
 
-func (a application) upgrade(check, force bool) error {
+func (a application) upgrade(ctx context.Context, check, force, rollback bool) error {
+	target, err := a.upgradeTargetPath()
+	if err != nil {
+		return err
+	}
+	if !check {
+		if owner := a.packageOwnerFor(target); owner != "" && !force {
+			return fmt.Errorf("loop at %s is managed by %s; update it with that package manager (or pass --force)", target, owner)
+		}
+	}
+	if rollback {
+		return a.rollbackBinary(ctx, target)
+	}
 	api := a.releaseAPI
 	if api == "" {
 		api = defaultReleaseAPI
@@ -128,24 +141,24 @@ func (a application) upgrade(check, force bool) error {
 		return errors.New("latest release has no tag")
 	}
 	latest := strings.TrimPrefix(release.TagName, "v")
-	current := strings.TrimPrefix(version, "v")
+	current := buildVersion()
 	newer := compareVersions(current, release.TagName) < 0
 	if check {
 		switch {
-		case version == "dev":
+		case current == "dev":
 			fmt.Fprintf(a.stdout, "Current build is dev; latest release is %s (%s)\n", release.TagName, release.HTMLURL)
 		case newer:
-			fmt.Fprintf(a.stdout, "Update available: %s -> %s (%s)\n", version, release.TagName, release.HTMLURL)
+			fmt.Fprintf(a.stdout, "Update available: %s -> %s (%s)\n", current, release.TagName, release.HTMLURL)
 		default:
-			fmt.Fprintf(a.stdout, "Up to date: %s\n", version)
+			fmt.Fprintf(a.stdout, "Up to date: %s\n", current)
 		}
 		return nil
 	}
-	if version == "dev" && !force {
+	if current == "dev" && !force {
 		return fmt.Errorf("this is a development build; run loop upgrade --force to replace it with %s", release.TagName)
 	}
-	if version != "dev" && !newer && !force {
-		fmt.Fprintf(a.stdout, "Already up to date: %s\n", version)
+	if current != "dev" && !newer && !force {
+		fmt.Fprintf(a.stdout, "Already up to date: %s\n", current)
 		return nil
 	}
 	ext := "tar.gz"
@@ -184,20 +197,121 @@ func (a application) upgrade(check, force bool) error {
 	if actual := hex.EncodeToString(sum[:]); actual != expected {
 		return fmt.Errorf("checksum mismatch for %s: expected %s, got %s", archiveName, expected, actual)
 	}
-	target := a.updateTarget
-	if target == "" {
-		target, err = os.Executable()
-		if err != nil {
-			return err
-		}
-		if resolved, err := filepath.EvalSymlinks(target); err == nil {
-			target = resolved
-		}
+	if err := backupFile(target, target+".backup"); err != nil {
+		return fmt.Errorf("back up current binary: %w", err)
 	}
 	if err := installArchive(archiveBody, target); err != nil {
 		return err
 	}
 	fmt.Fprintf(a.stdout, "Upgraded to %s\n", release.TagName)
+	if err := a.restartDaemonAfterUpgrade(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (a application) upgradeTargetPath() (string, error) {
+	if a.updateTarget != "" {
+		return a.updateTarget, nil
+	}
+	target, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(target); err == nil {
+		target = resolved
+	}
+	return target, nil
+}
+
+func (a application) packageOwnerFor(path string) string {
+	if a.packageOwner != nil {
+		return a.packageOwner(path)
+	}
+	return platformPackageManager(path)
+}
+
+func backupFile(source, backup string) error {
+	in, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	temp, err := os.CreateTemp(filepath.Dir(backup), ".loop-backup-*")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	_, copyErr := io.Copy(temp, in)
+	if copyErr == nil {
+		copyErr = temp.Chmod(0o755)
+	}
+	if copyErr == nil {
+		copyErr = temp.Sync()
+	}
+	if err := errors.Join(copyErr, temp.Close()); err != nil {
+		return err
+	}
+	return renameReplace(tempName, backup)
+}
+
+func (a application) rollbackBinary(ctx context.Context, target string) error {
+	backup := target + ".backup"
+	if _, err := os.Stat(backup); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("no previous binary backup found at %s", backup)
+		}
+		return err
+	}
+	temp, err := os.ReadFile(backup)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(target)
+	file, err := os.CreateTemp(dir, ".loop-rollback-*")
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w", dir, err)
+	}
+	tempPath := file.Name()
+	defer os.Remove(tempPath)
+	_, writeErr := file.Write(temp)
+	if writeErr == nil {
+		writeErr = file.Chmod(0o755)
+	}
+	if writeErr == nil {
+		writeErr = file.Sync()
+	}
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return err
+	}
+	if err := replaceExecutable(tempPath, target); err != nil {
+		return fmt.Errorf("replace %s: %w", target, err)
+	}
+	fmt.Fprintf(a.stdout, "Rolled back to the previous binary at %s\n", target)
+	return a.restartDaemonAfterUpgrade(ctx)
+}
+
+func (a application) restartDaemonAfterUpgrade(ctx context.Context) error {
+	info, running, err := a.daemonStatus()
+	if err != nil || !running {
+		return err
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	s := a.manager(runtime.GOOS, binary)
+	if s.path != "" {
+		if _, err := os.Stat(s.path); err == nil {
+			if err := s.restart(ctx); err != nil {
+				return fmt.Errorf("binary updated, but restarting the service failed: %w", err)
+			}
+			fmt.Fprintln(a.stdout, "Restarted the Loop service.")
+			return nil
+		}
+	}
+	fmt.Fprintf(a.stdout, "A running daemon (PID %d) is still using the old binary; restart it to pick up the new version.\n", info.PID)
 	return nil
 }
 

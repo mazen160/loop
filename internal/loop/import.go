@@ -617,6 +617,8 @@ func (a application) restoreCrontab(ctx context.Context) error {
 		return errors.New("crontab changed while waiting for confirmation")
 	}
 	prior := make(map[string]jobState, len(backup.Jobs))
+	priorYAML := make(map[string][]byte, len(backup.Jobs))
+	yamlPath := make(map[string]string, len(backup.Jobs))
 	for _, id := range backup.Jobs {
 		lock, err := a.files.stateLock(id, "state", true)
 		if err != nil {
@@ -628,9 +630,23 @@ func (a application) restoreCrontab(ctx context.Context) error {
 			return err
 		}
 		prior[id] = state
+		path := a.jobPath(id)
+		body, err := os.ReadFile(path)
+		if err == nil {
+			priorYAML[id], yamlPath[id] = body, path
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	paused := make([]string, 0, len(backup.Jobs))
+	pausedYAML := make([]string, 0, len(backup.Jobs))
 	restoreStates := func(err error) error {
+		for _, id := range pausedYAML {
+			err = errors.Join(err, replaceFile(yamlPath[id], func(w io.Writer) error {
+				_, writeErr := w.Write(priorYAML[id])
+				return writeErr
+			}))
+		}
 		for _, id := range paused {
 			err = errors.Join(err, writeJSON(a.files.statePath(id), prior[id]))
 		}
@@ -644,6 +660,28 @@ func (a application) restoreCrontab(ctx context.Context) error {
 			return restoreStates(err)
 		}
 		paused = append(paused, id)
+		priorBody, ok := priorYAML[id]
+		if !ok {
+			continue
+		}
+		updated, err := setEnabledYAML(priorBody, false)
+		if err != nil {
+			return restoreStates(err)
+		}
+		var check job
+		if err := decodeYAML(bytes.NewReader(updated), yamlPath[id], &check); err != nil {
+			return restoreStates(err)
+		}
+		if err := check.validateFields(); err != nil {
+			return restoreStates(err)
+		}
+		if err := replaceFile(yamlPath[id], func(w io.Writer) error {
+			_, writeErr := w.Write(updated)
+			return writeErr
+		}); err != nil {
+			return restoreStates(err)
+		}
+		pausedYAML = append(pausedYAML, id)
 	}
 	_, err = a.cronTool(ctx, append([]byte{}, original...))
 	if err != nil {

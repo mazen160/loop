@@ -39,6 +39,8 @@ nfpms:
     maintainer: Mazin Ahmed <mazin@mazinahmed.net>
     description: YAML scheduled jobs for macOS and Linux without crontab
     license: MIT
+    dependencies:
+      - bash
     formats: [deb, rpm, apk]
     contents:
       - src: man/loop.1

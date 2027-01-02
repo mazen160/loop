@@ -34,10 +34,11 @@ type application struct {
 	settings     runtimeConfig
 	stdin        io.Reader
 	crontab      func(context.Context, []byte) ([]byte, error)
-	user         string // overrides the current user name in tests
-	etc          string // overrides /etc in tests
-	releaseAPI   string // overrides the latest-release URL in tests
-	updateTarget string // overrides the executable replaced by loop upgrade in tests
+	user         string              // overrides the current user name in tests
+	etc          string              // overrides /etc in tests
+	releaseAPI   string              // overrides the latest-release URL in tests
+	updateTarget string              // overrides the executable replaced by loop upgrade in tests
+	packageOwner func(string) string // overrides package-manager detection in tests
 }
 
 type lockedWriter struct {
@@ -268,7 +269,7 @@ func (a application) run(ctx context.Context, cmd command) (int, error) {
 		}
 		return code, err
 	}
-	if enabled, err := a.jobEnabled(j); err != nil {
+	if enabled, err := a.syncJobEnabled(j); err != nil {
 		return 1, err
 	} else if !enabled {
 		return 1, fmt.Errorf("%s is not enabled; run loop schedule enable %s first, or loop once %s to run it now", j.ID, j.ID, j.ID)

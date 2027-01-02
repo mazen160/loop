@@ -4,6 +4,20 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.1.6] - 2027-01-02
+
+### Added
+- Occurrence intent journal: cursor and run intent are persisted atomically, and crashes before process start recover as explicit `unknown` runs.
+
+### Fixed
+- `loop import crontab --restore` now clears `enabled: true` in job YAML as well as state, so restored jobs cannot keep running under Loop.
+- YAML `enabled: false` → `true` refreshes `EnabledAt`, preventing paused periods from replaying as missed occurrences or catch-ups.
+- Duplicate job IDs now fail closed for the whole catalog; the daemon schedules neither definition.
+- Bounded cron missed-occurrence scans to 10,000 occurrences per gap (moving the cursor near the gap end) so multi-month gaps cannot stall startup.
+- `loop upgrade` now refuses package-manager-owned installs unless `--force`, creates a `.backup`, restarts the managed service (or warns about a foreground daemon), and supports `--rollback`.
+- `go install` builds now report their module version instead of `dev`.
+- Alpine apk declares a `bash` dependency, default shell falls back to `/bin/sh` when bash is absent, and `loop service` reports missing user systemd clearly instead of failing silently.
+
 ## [0.1.5] - 2027-01-01
 
 ### Changed
@@ -71,7 +85,8 @@ All notable changes to Loop are listed here. The format follows [Keep a Changelo
 
 First release.
 
-[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/mazen160/loop/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/mazen160/loop/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/mazen160/loop/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/mazen160/loop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/mazen160/loop/compare/v0.1.2...v0.1.3
